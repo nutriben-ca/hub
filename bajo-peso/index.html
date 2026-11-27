@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nutribén Bajo Peso + leche materna</title>
+<style>
+/* VOICE clinical, calm · IDEA a fortification card from the NICU · PICTURE the live gram result, large · COLOUR white, deep teal, warm alert · TYPE system sans, tabular figures · LAYOUT inputs left, result right; printable card in tab 2 */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f7fa,#0d1820);--card:light-dark(#fff,#13232e);--ink:light-dark(#16324f,#e6eef5);--ink2:light-dark(#41566b,#b5c5d3);
+  --muted:light-dark(#6b7c8d,#8ea1b2);--line:light-dark(#d5dee7,#2a3d4b);--accent:light-dark(#0033A1,#6C8CC7);--soft:light-dark(#e3f1f5,#173544);
+  --warm-soft:light-dark(#fdf0e3,#3a2614);--warm:#b25b14;--red-soft:light-dark(#fbe9e7,#3d1a18);--red:#a8322d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:16px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);overflow-x:clip}
+.wrap{max-width:1040px;margin:0 auto;padding:24px 16px 60px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:clamp(22px,3vw,30px);margin:0;line-height:1.1}
+header p{margin:6px 0 0;color:var(--ink2);font-size:15px}
+.tabs{display:flex;gap:6px;background:var(--line);padding:4px;border-radius:10px}
+.tabs button{border:0;background:transparent;padding:10px 14px;border-radius:7px;font:inherit;font-size:14px;color:var(--ink2);cursor:pointer;min-height:40px}
+.tabs button.on{background:var(--card);color:var(--ink);font-weight:600}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:18px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.panel h2{font-size:13px;margin:0 0 10px;color:var(--muted);font-weight:600}
+label.f{display:block;font-size:14px;color:var(--ink2);margin:14px 0 6px;font-weight:600}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:58px;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:8px;font:inherit;font-size:15px;cursor:pointer;color:var(--ink)}
+.seg button.on{border-color:var(--accent);background:var(--soft);font-weight:700}
+.row2{display:flex;gap:8px;align-items:center;margin-top:8px}
+input[type=number]{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:16px;color:var(--ink);background:var(--card)}
+.unit{font-size:14px;color:var(--muted);white-space:nowrap}
+details{margin-top:16px;border-top:1px dashed var(--line);padding-top:10px}
+summary{cursor:pointer;font-size:14px;color:var(--accent);font-weight:600}
+.p{display:grid;grid-template-columns:1fr 90px;gap:8px 10px;align-items:center;margin-top:10px;font-size:13px;color:var(--ink2)}
+.p input{font-size:15px;padding:6px 8px}
+.hero{background:var(--ink);color:var(--card);border-radius:12px;padding:20px 22px}
+.hero .l{font-size:14px;opacity:.85}
+.hero .v{font-size:clamp(44px,7vw,68px);font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.hero .s{font-size:15px;opacity:.9;margin-top:4px}
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+@media(max-width:560px){.kp{grid-template-columns:1fr}}
+.k{background:var(--soft);border-radius:10px;padding:12px}
+.k .l{font-size:13px;color:var(--ink2)}.k .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.alert{margin-top:10px;border-radius:8px;padding:10px 12px;font-size:14px;border-left:4px solid}
+.warn{background:var(--warm-soft);border-color:var(--warm)}.stop{background:var(--red-soft);border-color:var(--red)}.info{background:var(--soft);border-color:var(--muted)}
+.reset{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:8px;padding:8px 12px;min-height:40px;font:inherit;font-size:14px;cursor:pointer}
+.reset:hover,.reset:focus-visible{border-color:var(--accent);color:var(--accent)}
+.btn-new{margin-top:14px;width:100%;min-height:46px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+.empty{font-size:15px;color:var(--ink2);padding:6px 0}
+.foot{font-size:13px;color:var(--muted);margin-top:16px}
+.mini{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums;font-size:14px}
+.mini th,.mini td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}
+.mini th:first-child,.mini td:first-child{text-align:left}.mini th{color:var(--ink2);font-size:13px}
+.mini td.on{font-weight:700;color:var(--accent)}
+/* printable sheet: always light */
+.bar{font-size:14px;color:var(--ink2);margin:0 0 12px}
+.sheet{color-scheme:light;background:#fff;color:#13263a;width:5.5in;min-height:8.5in;margin:0 auto;padding:.22in .28in;box-shadow:0 2px 14px rgba(0,0,0,.15);font-size:8.5pt}
+@media(max-width:600px){.sheet{width:100%;min-height:0;padding:14px}}
+.brand{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px solid #0f6e8c;padding-bottom:4px;margin-bottom:7px;gap:6px;flex-wrap:wrap}
+.brand b{font-size:11.5pt}.brand span{font-size:7pt;color:#6b7c8d}
+.blk{border:1.2px solid #9fb6c8;border-radius:8px;padding:5px 9px 4px;margin-bottom:6px}
+.blk h3{text-align:center;margin:0 0 4px;font-size:9.5pt;color:#0f6e8c}
+.blk h3 small{display:block;font-size:7.3pt;color:#41566b;font-weight:500;margin-top:2px}
+.scroll{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.t th{font-size:7pt;color:#41566b;padding:2px 3px;border-bottom:1.5px solid #7f9ab0;vertical-align:bottom;text-align:center}
+table.t td{padding:2.5px 3px;border-bottom:1px solid #d9e2ea;text-align:center;font-size:8.8pt;white-space:nowrap}
+table.t td:first-child,table.t th:first-child{text-align:left}
+table.t .c27{background:#eaf5f8;font-weight:700}
+.box{display:inline-block;width:9px;height:9px;border:1.4px solid #5d7387;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.sub{font-size:6.5pt;color:#6b7c8d;font-weight:400}
+.notes{font-size:6.4pt;color:#40576c;margin:4px 0 0;line-height:1.3}.notes p{margin:2px 0}
+.prep{display:grid;grid-template-columns:1fr 1fr;gap:1px 12px;font-size:7pt;margin:0;padding-left:13px}
+.rx{border:1.2px solid #9fb6c8;border-radius:8px;padding:5px 9px;font-size:8pt}
+.rx .ln{border-bottom:1px solid #9fb6c8;height:15px}
+.rx .fill{display:flex;gap:8px;font-size:7.3pt;margin:5px 0 1px;flex-wrap:wrap}
+.rx .fill span{flex:1;min-width:90px;border-bottom:1px solid #9fb6c8;padding-bottom:2px}
+.code{font-size:6.8pt;text-align:center;margin-top:5px;font-weight:600}
+@media print{@page{size:5.5in 8.5in;margin:0}body{background:#fff}header,.bar,#calc{display:none!important}
+  .wrap{padding:0;max-width:none}#card{display:block!important}.sheet{box-shadow:none;margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Leche materna + Nutribén® Bajo Peso</h1>
+      <p>Gramos de polvo que hay que agregar por onza de leche materna para llegar a la densidad calórica indicada.</p>
+    </div>
+    <div class="tabs"><button class="on" data-v="calc">Calculadora</button><button data-v="card">Tarjeta imprimible</button></div>
+  </header>
+
+  <section class="view on" id="calc">
+    <div class="grid">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Datos</h2><button class="reset" id="btnReiniciar" type="button">↺ Reiniciar</button></div>
+        <label class="f">Calorías deseadas (kcal por onza)</label>
+        <div class="seg" id="kseg"><button data-k="22">22</button><button data-k="24">24</button><button data-k="27">27</button></div>
+        <input type="hidden" id="k" value="">
+        <label class="f">Leche materna a fortificar</label>
+        <div class="seg" id="vseg"><button data-v="1">1 oz</button><button data-v="2">2 oz</button><button data-v="3">3 oz</button><button data-v="4">4 oz</button></div>
+        <div class="row2"><input type="number" id="v" value="" placeholder="Onzas de leche materna" inputmode="decimal" step="0.5" min="0.5"><span class="unit">oz</span></div>
+      </div>
+      <div class="panel">
+        <div class="hero"><div class="l">Agregar de Nutribén Bajo Peso</div><div class="v" id="og">—</div><div class="s" id="ogs"></div></div>
+        <div class="kp">
+          <div class="k"><div class="l">1 medida rasa rinde para</div><div class="v" id="o1"></div></div>
+          <div class="k"><div class="l">Densidad</div><div class="v" id="o2"></div></div>
+          <div class="k"><div class="l">Proteína · osmolalidad</div><div class="v" id="o3"></div></div>
+        </div>
+        <div id="alerts"></div>
+        <table class="mini"><thead><tr><th>Leche materna</th><th>22 kcal/oz</th><th>24 kcal/oz</th><th>27 kcal/oz</th></tr></thead><tbody id="mini"></tbody></table>
+        <button class="btn-new" id="btnNueva" type="button">Nueva preparación</button>
+        <p class="foot">No se almacenan datos del paciente. Cifras de la tabla elaborada por médico nutriólogo, calculadas sobre leche materna madura de 20 kcal/oz y 314 mOsm/kg. Valores calculados, no analizados en laboratorio. Herramienta para profesionales de la salud.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="card">
+    <p class="bar"><a href="tarjeta-media-carta.pdf" download style="color:var(--accent);font-weight:600">Descargar PDF para imprimir</a> · Tamaño media carta (5.5 × 8.5 in), para block de arranque. El médico marca la casilla indicada y la entrega a la familia. La versión para imprimir está en el PDF.</p>
+    <div class="sheet">
+      <div class="brand"><b>Nutribén® Bajo Peso + leche materna</b><span>Uso bajo indicación médica</span></div>
+      <div class="blk">
+        <h3>Gramos de Nutribén® Bajo Peso para agregar a la leche materna<small>Báscula digital de 0.1 g · agregue el polvo a la leche ya medida</small></h3>
+        <div class="scroll"><table class="t">
+          <thead><tr><th>Leche materna</th>
+            <th><span class="box"></span>22 kcal/oz<br><span class="sub">(74 kcal/100 mL)</span></th>
+            <th><span class="box"></span>24 kcal/oz<br><span class="sub">(81 kcal/100 mL)</span></th>
+            <th class="c27"><span class="box"></span>27 kcal/oz*<br><span class="sub">(91 kcal/100 mL)</span></th></tr></thead>
+          <tbody id="t1"></tbody><tbody id="t1b"></tbody>
+        </table></div>
+        <div class="notes">
+          <p>* Más de 24 kcal/oz solo bajo indicación médica; vigilar hidratación (pañales, orina) y tolerancia.</p>
+          <p>Calculado sobre leche materna madura de 20 kcal/oz, 0.3 g de proteína/oz y 314 mOsm/kg; la leche de cada madre varía. Límite de seguridad: 450 mOsm/kg. Nutribén® Bajo Peso no es un fortificador de leche humana. Valores calculados, no analizados en laboratorio.</p>
+        </div>
+      </div>
+      <div class="blk">
+        <h3>Sin báscula: 1 medida rasa (5.7 g) por volumen de leche</h3>
+        <div class="scroll"><table class="t">
+          <thead><tr><th>Calorías deseadas</th><th>Agregar</th><th>A esta cantidad de leche materna</th></tr></thead>
+          <tbody id="t2"></tbody>
+        </table></div>
+        <div class="notes"><p>Use la medida de la lata, rasa y sin compactar. No guarde la leche fortificada más tiempo del indicado.</p></div>
+      </div>
+      <div class="blk">
+        <h3 style="text-align:left;margin-bottom:6px">Preparación segura</h3>
+        <ol class="prep">
+          <li>Lávese las manos y use utensilios y biberones limpios.</li>
+          <li>Mida la leche, agregue el polvo y mezcle suavemente.</li>
+                              <li>Deseche lo que el bebé no tome en la toma.</li>
+          <li>No cambie la concentración sin indicación del médico.</li>
+        </ol>
+      </div>
+      <div class="rx">
+        <b>Indicaciones de su médico</b>
+        <div class="fill"><span>Concentración: ____ kcal/oz</span><span>Por toma: ____ oz</span><span>Tomas/día: ____</span></div>
+        <div class="ln"></div>
+        <div class="fill"><span>Médico:</span><span>Firma / sello:</span></div>
+      </div>
+      <p class="code">La leche materna es el mejor alimento para el lactante. Este producto debe usarse solo por indicación de un profesional de la salud.</p>
+    </div>
+  </section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id),OZ=29.5735;
+const f1=x=>x.toLocaleString('es',{minimumFractionDigits:1,maximumFractionDigits:1});
+const f2=x=>x.toLocaleString('es',{minimumFractionDigits:2,maximumFractionDigits:2});
+// Cifras del PDF del médico nutriólogo
+const D={22:{g:0.5,scoop:12.5,prot:0.38,dens:0.73,osm:314},
+         24:{g:1.0,scoop:6.5,prot:0.47,dens:0.80,osm:338},
+         27:{g:1.5,scoop:3.5,prot:0.56,dens:0.90,osm:373}};
+const Ks=[22,24,27];
+function calc(){
+  const K=+$('k').value,Voz=+$('v').value,d=D[K],A=$('alerts');A.innerHTML='';
+  if(!d||!(Voz>0)){
+    $('og').textContent='—';
+    $('ogs').textContent=!d&&!(Voz>0)?'Elige las calorías indicadas y las onzas de leche materna.':!d?'Elige las calorías indicadas.':'Indica las onzas de leche materna.';
+    ['o1','o2','o3'].forEach(i=>$(i).textContent='—');
+    if(d){$('o1').textContent=f1(d.scoop)+' oz';$('o2').textContent=f2(d.dens)+' kcal/mL';$('o3').textContent=`${f2(d.prot)} g · ${d.osm}`}
+    $('mini').innerHTML=[1,2,3,4].map(o=>`<tr><td>${o} oz</td>${Ks.map(k=>`<td class="${k==K?'on':''}">${f1(D[k].g*o)} g</td>`).join('')}</tr>`).join('');
+    return}
+  const add=(c,t)=>{A.insertAdjacentHTML('beforeend',`<div class="alert ${c}"></div>`);A.lastChild.textContent=t};
+  const g=d.g*Voz;
+  $('og').textContent=f1(g)+' g';
+  $('ogs').textContent=`para ${f1(Voz)} oz de leche materna → ${K} kcal/oz (≈ ${f1(g/5.7)} medidas)`;
+  $('o1').textContent=f1(d.scoop)+' oz';
+  $('o2').textContent=f2(d.dens)+' kcal/mL';
+  $('o3').textContent=`${f2(d.prot)} g · ${d.osm}`;
+  add('info','Supone leche materna madura de 20 kcal/oz. Nutribén Bajo Peso no es un fortificador de leche humana.');
+  if(g<2)add('warn',`Pesar ${f1(g)} g exige báscula de 0,1 g. Sin báscula: 1 medida rasa en ${f1(d.scoop)} oz de leche materna.`);
+  if(K>24)add('warn','Más de 24 kcal/oz: solo bajo indicación médica. Vigilar hidratación y tolerancia.');
+  $('mini').innerHTML=[1,2,3,4].map(o=>`<tr><td>${o} oz</td>${Ks.map(k=>`<td class="${k==K?'on':''}">${f1(D[k].g*o)} g</td>`).join('')}</tr>`).join('');
+}
+function build(){
+  $('t1').innerHTML=[1,2,3,4].map(o=>`<tr><td><b>${o} oz</b> <span class="sub">(${o*30} mL)</span></td>${Ks.map(K=>`<td class="${K==27?'c27':''}">${f1(D[K].g*o)} g</td>`).join('')}</tr>`).join('');
+  const r=(lab,fn)=>`<tr><td class="sub" style="font-size:9pt">${lab}</td>${Ks.map(K=>`<td class="${K==27?'c27':''}" style="font-size:9.5pt;font-weight:400">${fn(D[K])}</td>`).join('')}</tr>`;
+  $('t1b').innerHTML=r('Proteína por oz',d=>f2(d.prot)+' g')+r('Densidad calórica',d=>f2(d.dens)+' kcal/mL')+r('Osmolalidad',d=>d.osm+' mOsm/kg');
+  $('t2').innerHTML=Ks.map(K=>{const c=K==27?'c27':'';return `<tr><td class="${c}"><span class="box"></span>${K} kcal/oz${K>24?'*':''}</td><td class="${c}">1 medida rasa</td><td class="${c}">${f1(D[K].scoop)} oz de leche materna <span class="sub">(≈ ${Math.round(D[K].scoop*30)} mL)</span></td></tr>`}).join('');
+}
+const sync=()=>{document.querySelectorAll('#kseg button').forEach(b=>b.classList.toggle('on',+b.dataset.k==+$('k').value));document.querySelectorAll('#vseg button').forEach(b=>b.classList.toggle('on',+b.dataset.v==+$('v').value))};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id===b.dataset.v))});
+document.querySelectorAll('#kseg button').forEach(b=>b.onclick=()=>{$('k').value=b.dataset.k;sync();calc()});
+document.querySelectorAll('#vseg button').forEach(b=>b.onclick=()=>{$('v').value=b.dataset.v;sync();calc()});
+$('v').addEventListener('input',()=>{sync();calc()});
+function reiniciar(){$('k').value='';$('v').value='';sync();calc();window.scrollTo({top:0,behavior:'smooth'})}
+$('btnReiniciar').onclick=reiniciar;$('btnNueva').onclick=reiniciar;
+build();calc();
+}
+</script>
+</body>
+</html>
