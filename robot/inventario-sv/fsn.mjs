@@ -171,7 +171,18 @@ try {
   const elegir = async (nombre) => {
     await asegurarLista();
     const it = items().filter({ has: page.locator('.sli-title', { hasText: new RegExp(`^\\s*${nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')}\\s*$`) }) }).first();
-    await it.locator('.sli-header').click();
+    const cab = it.locator('.sli-header');
+    if (!(await cab.isVisible().catch(() => false))) {
+      const mas = page.locator('a, button, span').filter({ hasText: /^\s*(expand_more\s*)?Ver más sucursales\s*$/ }).first();
+      for (let r = 0; r < 4 && !(await cab.isVisible().catch(() => false)) && (await mas.count()); r++) {
+        await mas.click().catch(() => {}); await page.waitForTimeout(1200);
+      }
+    }
+    if (!(await cab.isVisible().catch(() => false))) {
+      const buscar = page.locator('input[placeholder*="Buscar" i], .rz-textbox[placeholder*="Buscar" i]').first();
+      if (await buscar.count()) { await buscar.fill(nombre); await page.waitForTimeout(1200); }
+    }
+    await cab.click({ timeout: 8000 });
     await volver().first().waitFor({ timeout: 10000 });
     await continuar().waitFor({ timeout: 10000 });
   };
