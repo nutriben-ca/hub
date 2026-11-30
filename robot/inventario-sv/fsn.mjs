@@ -61,6 +61,16 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ locale: 'es-SV', timezoneId: 'America/El_Salvador', viewport: { width: 1280, height: 900 } });
 const page = await ctx.newPage();
 page.setDefaultTimeout(20000);
+const ruta = () => { try { return new URL(page.url()); } catch { return new URL('about:blank'); } };
+async function esperarRuta(pred, ms) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { if (pred(ruta())) return true; await page.waitForTimeout(300); }
+  return false;
+}
+async function diag(etiqueta) {
+  const txt = await page.locator('body').innerText().catch(() => '');
+  console.log(`[diag ${etiqueta}] ${page.url()} :: ${txt.replace(/\s+/g, ' ').slice(0, 400)}`);
+}
 const foto = (n) => page.screenshot({ path: `capturas/${n}.png` }).catch(() => {});
 const items = () => page.locator('.boffice-list-item');
 const volver = () => page.locator('a', { hasText: /Volver a sel/i });
@@ -79,9 +89,11 @@ async function cerrarDialogo() {
 }
 async function asegurarLista() {
   if (new URL(page.url()).pathname !== P_ENTREGA) {
-    await page.goBack();
-    await page.waitForURL((u) => u.pathname === P_ENTREGA, { timeout: 15000 });
-    await page.waitForTimeout(700);
+    await page.goBack({ waitUntil: 'commit' }).catch(() => {});
+    if (!(await esperarRuta((u) => u.pathname === P_ENTREGA, 15000))) {
+      await page.goto(`${BASE}${P_ENTREGA}`, { waitUntil: 'domcontentloaded' });
+    }
+    await page.waitForTimeout(900);
   }
   await cerrarDialogo();
   if (!(await items().count()) && !(await volver().count())) {
@@ -113,11 +125,22 @@ try {
   // 2. Carretilla -> comprar sin registrarse -> datos de entrega
   await page.goto(`${BASE}/carretilla`, { waitUntil: 'domcontentloaded' });
   await continuar().waitFor();
+  await diag('carretilla');
   await continuar().click();
-  await page.waitForTimeout(4000);
-  const invitado = page.getByText('Comprar sin registrarme');
-  if (await invitado.count()) { await invitado.first().click(); }
-  await page.waitForURL((u) => u.pathname === P_ENTREGA, { timeout: 30000 });
+  await esperarRuta((u) => u.pathname !== '/carretilla', 20000);
+  await page.waitForTimeout(3000);
+  await diag('tras continuar');
+  for (let k = 0; k < 3 && ruta().pathname !== P_ENTREGA; k++) {
+    const invitado = page.getByText('Comprar sin registrarme', { exact: true });
+    if (await invitado.count()) {
+      await invitado.last().click({ timeout: 8000 }).catch((e) => console.log('clic invitado:', String(e).slice(0, 120)));
+    } else if (ruta().hostname.startsWith('www.')) {
+      await page.goto(`${BASE}${P_ENTREGA}`, { waitUntil: 'domcontentloaded' }).catch(() => {});
+    }
+    await esperarRuta((u) => u.pathname === P_ENTREGA, 15000);
+  }
+  await diag('entrega');
+  if (ruta().pathname !== P_ENTREGA) throw new Error('No se llegó a datos de entrega: ' + page.url().split('?')[0]);
   await page.waitForTimeout(3000);
 
   // 3. Retiro en sala y lista completa de sucursales
@@ -172,10 +195,11 @@ try {
       await elegir(s.nombre);
       await page.waitForTimeout(300);
       await continuar().click();
-      await Promise.race([
-        dialogo().first().waitFor({ timeout: 25000 }),
-        page.waitForURL((u) => u.pathname !== P_ENTREGA, { timeout: 25000 }),
-      ]);
+      {
+        const t0 = Date.now();
+        while (Date.now() - t0 < 25000 && !(await dialogo().count()) && ruta().pathname === P_ENTREGA) await page.waitForTimeout(250);
+        if (!(await dialogo().count()) && ruta().pathname === P_ENTREGA) throw new Error('Sin respuesta de disponibilidad');
+      }
       let faltan = [];
       const aviso = page.locator('.modal-products-not-available');
       if (await aviso.count()) {
@@ -224,6 +248,7 @@ try {
   console.log(`Listo: ${leidas.size} sucursales, ${filas.length} filas, ${fallas.length} fallas`);
 } catch (e) {
   await foto('error');
+  await diag('error').catch(() => {});
   console.error(e);
   await corrida({ estado: 'error', fin_at: new Date().toISOString(), detalle: String(e.message || e).slice(0, 400) }).catch(() => {});
   process.exitCode = 1;
