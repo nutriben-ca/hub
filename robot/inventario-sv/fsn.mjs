@@ -221,6 +221,7 @@ try {
       await cerrarDialogo();
     } catch (e) {
       fallas.push(`${s.nombre}: ${String(e.message || e).slice(0, 90)}`);
+      if (fallas.length <= 5) { console.log(`[falla ${k}] ${s.nombre}: ${String(e.message || e).slice(0, 300)}`); await diag(`falla-${k}`).catch(() => {}); }
       if (fallas.length <= 3) await foto(`falla-${k}`);
       await cerrarDialogo().catch(() => {});
     }
@@ -229,6 +230,7 @@ try {
       const n = [...new Set((await productosEnCarretilla()).map(idDe).filter(Boolean))].length;
       if (n < idsCarretilla.length) { fallas.push(`Carretilla cambió a ${n} productos tras ${k + 1} sucursales`); break; }
     }
+    if (k === 4 && !filas.length) throw new Error('Las 5 primeras sucursales fallaron: ' + fallas.slice(0, 3).join(' | '));
     if (k % 10 === 9) console.log(`${k + 1}/${aRecorrer.length} · filas ${filas.length} · fallas ${fallas.length}`);
   }
 
