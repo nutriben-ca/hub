@@ -182,6 +182,14 @@ try {
       const buscar = page.locator('input[placeholder*="Buscar" i], .rz-textbox[placeholder*="Buscar" i]').first();
       if (await buscar.count()) { await buscar.fill(nombre); await page.waitForTimeout(1200); }
     }
+    if (!(await cab.isVisible().catch(() => false))) {
+      const info = await page.evaluate(() => ({
+        inputs: [...document.querySelectorAll('input')].map((i) => `${i.className}|${i.placeholder}|${i.type}|${i.offsetParent ? 'v' : 'h'}`),
+        botones: [...document.querySelectorAll('a,button')].filter((e) => e.offsetParent).map((e) => (e.innerText || '').trim().slice(0, 30)).filter(Boolean).slice(-15),
+        visibles: [...document.querySelectorAll('.boffice-list-item')].filter((e) => e.offsetParent).length,
+      }));
+      console.log('[lista]', JSON.stringify(info).slice(0, 1200));
+    }
     await cab.click({ timeout: 8000 });
     await volver().first().waitFor({ timeout: 10000 });
     await continuar().waitFor({ timeout: 10000 });
