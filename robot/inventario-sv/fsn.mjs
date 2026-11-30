@@ -179,7 +179,7 @@ try {
       }
     }
     if (!(await cab.isVisible().catch(() => false))) {
-      const buscar = page.locator('input[placeholder*="Buscar" i], .rz-textbox[placeholder*="Buscar" i]').first();
+      const buscar = page.locator('main input.rz-textbox:visible').first();
       if (await buscar.count()) { await buscar.fill(nombre); await page.waitForTimeout(1200); }
     }
     if (!(await cab.isVisible().catch(() => false))) {
