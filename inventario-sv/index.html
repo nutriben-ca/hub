@@ -170,7 +170,7 @@ function render(){
     for(const r of g[m]){
       const art=document.createElement('article'); art.className='row'+(r.n===0?' no':r.n===1?' low':'');
       const h3=document.createElement('h3'); h3.textContent=r.s;
-      const pill=document.createElement('span'); pill.className='pill'; pill.textContent=ETI[r.n];
+      const pill=document.createElement('span'); pill.className='pill'; pill.textContent=(r.u!=null?r.u+' uds':ETI[r.n]);
       const ad=document.createElement('div'); ad.className='addr'; ad.textContent=r.a||'';
       const meta=document.createElement('div'); meta.className='meta';
       const a=document.createElement('a'); a.href=maps(r); a.target='_blank'; a.rel='noopener'; a.textContent='Ver en Google Maps'; meta.appendChild(a);
@@ -183,7 +183,7 @@ function waText(){
   const yes=current().filter(r=>r.n>0); const where=st.city||(st.dep?tc(st.dep):'El Salvador');
   const ts=current().map(r=>+new Date(r.t));
   let t=$('f-prod').selectedOptions[0]?.textContent+'\n'+CH[chain].nombre+' con producto en '+where+(ts.length?' (dato del '+fmt(Math.max(...ts))+')':'')+':\n';
-  t+=yes.length?yes.map(r=>'• '+r.s+(r.m?' ('+r.m+')':'')+(r.n===1?' — últimas unidades':'')).join('\n'):'Ninguna sucursal lo marca disponible.';
+  t+=yes.length?yes.map(r=>'• '+r.s+(r.m?' ('+r.m+')':'')+(r.u!=null?' — '+r.u+' uds':(r.n===1?' — últimas unidades':''))).join('\n'):'Ninguna sucursal lo marca disponible.';
   return t+'\nConviene llamar antes de ir.';
 }
 function runState(){
