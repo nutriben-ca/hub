@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dónde hay Nutribén El Salvador</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&family=Baloo+2:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: barra de filtros fija arriba, resumen, lista de sucursales agrupada por ciudad */
+:root{
+  --bg:#f3f6fb; --card:#ffffff; --ink:#0c1d4a; --muted:#5b6887; --line:#d9e1ef;
+  --brand:#0033A1; --sky:#00A0DF; --ok:#12805c; --ok-bg:#e2f5ee; --no:#9a3412; --no-bg:#fdeee4;
+  --display:"Baloo 2","Nunito Sans",system-ui,sans-serif; --body:"Nunito Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b1326; --card:#131d38; --ink:#e9eefb; --muted:#9aa7c7; --line:#273457;
+    --brand:#6c8cff; --sky:#4cc3f1; --ok:#5fd6a9; --ok-bg:#12352b; --no:#f4a87c; --no-bg:#3a2216;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0b1326; --card:#131d38; --ink:#e9eefb; --muted:#9aa7c7; --line:#273457;
+  --brand:#6c8cff; --sky:#4cc3f1; --ok:#5fd6a9; --ok-bg:#12352b; --no:#f4a87c; --no-bg:#3a2216;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:16px}
+header h1{font-family:var(--display);font-size:1.75rem;line-height:1.1;margin:0;color:var(--brand);text-wrap:balance}
+header p{margin:4px 0 0;color:var(--muted);font-size:.95rem}
+.chains{display:flex;gap:8px;flex-wrap:wrap}
+.chains button{font:inherit;font-weight:700;padding:8px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chains button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+:root[data-theme="dark"] .chains button[aria-pressed="true"]{color:#0b1326}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .chains button[aria-pressed="true"]{color:#0b1326}}
+.filters{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px}
+@media (max-width:640px){.filters{grid-template-columns:1fr}}
+label{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;min-width:0}
+select{font:inherit;font-size:1rem;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px;width:100%}
+select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.summary{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;justify-content:space-between}
+.summary .big{font-family:var(--display);font-size:1.3rem}
+.summary .big b{color:var(--ok)}
+.summary .big.none b{color:var(--no)}
+.stamp{color:var(--muted);font-size:.85rem}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{font:inherit;font-weight:700;font-size:.9rem;padding:8px 14px;border-radius:10px;border:1.5px solid var(--brand);background:transparent;color:var(--brand);cursor:pointer}
+.group h2{font-size:.85rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:8px 0 8px;display:flex;justify-content:space-between}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:start}
+.row.no{border-left-color:var(--no);opacity:.85}
+.row h3{margin:0;font-size:1.02rem;font-weight:800}
+.row .addr{grid-column:1/-1;color:var(--muted);font-size:.9rem;overflow-wrap:anywhere}
+.row .meta{grid-column:1/-1;display:flex;gap:14px;flex-wrap:wrap;font-size:.88rem}
+.row a{color:var(--brand);font-weight:700}
+.pill{font-size:.78rem;font-weight:800;padding:3px 10px;border-radius:999px;white-space:nowrap;background:var(--ok-bg);color:var(--ok)}
+.row.no .pill{background:var(--no-bg);color:var(--no)}
+.closed{color:var(--muted)}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:20px;color:var(--muted)}
+.empty strong{color:var(--ink)}
+.toggle{display:flex;align-items:center;gap:8px;font-size:.92rem;color:var(--muted);text-transform:none;letter-spacing:0;flex-direction:row;font-weight:600}
+footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);padding-top:12px}
+
+.row.low{border-left-color:#c98a00}
+.row.low .pill{background:#fdf3d7;color:#8a5a00}
+.warn{background:var(--no-bg);color:var(--no);border-radius:10px;padding:10px 14px;font-size:.9rem;font-weight:600}
+.run{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.88rem;color:var(--muted)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Dónde hay Nutribén</h1>
+    <p>Sucursales de El Salvador con producto en Farmacias San Nicolás y Farma Value.</p>
+  </header>
+
+  <div class="chains" role="group" aria-label="Cadena de farmacias">
+    <button type="button" id="chain-fsn" aria-pressed="true">Farmacias San Nicolás</button>
+    <button type="button" id="chain-fv" aria-pressed="false">Farma Value</button>
+  </div>
+
+  <div class="filters" id="filters">
+    <label for="f-prod">Producto<select id="f-prod"></select></label>
+    <label for="f-dep" id="l-dep">Departamento<select id="f-dep"></select></label>
+    <label for="f-city">Ciudad<select id="f-city"></select></label>
+  </div>
+
+  <div class="summary">
+    <div class="big" id="sum">Cargando inventario…</div>
+    <div class="actions">
+      <button type="button" class="btn" id="copy">Copiar lista para WhatsApp</button>
+    </div>
+  </div>
+  <div class="stamp" id="stamp"></div>
+  <div class="warn" id="warn" hidden></div>
+  <div class="run" id="run" hidden>
+    <button type="button" class="btn" id="run-btn">Actualizar San Nicolás ahora</button>
+    <span id="run-msg"></span>
+  </div>
+  <label class="toggle" for="f-all"><input type="checkbox" id="f-all"> Mostrar también las sucursales sin producto</label>
+
+  <main id="out"></main>
+  <footer id="foot"></footer>
+</div>
+
+<script>
+const SB='https://lzljnszgqjxxufpkcolv.supabase.co', KEY='sb_publishable_U3BePGKe_qc4uBbHuL4_OA_8jbY0iMJ';
+const H={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
+const $=id=>document.getElementById(id);
+const CH={fsn:{nombre:'Farmacias San Nicolás',mapa:'Farmacia San Nicolás '},fv:{nombre:'Farma Value',mapa:''}};
+let D=null, chain='fsn';
+const st={prod:null,dep:'',city:''};
+const tc=s=>(s||'').toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
+const fmt=t=>new Date(t).toLocaleString('es-SV',{timeZone:'America/El_Salvador',weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'});
+function opt(sel,items,cur){sel.innerHTML='';for(const [v,t] of items){const o=document.createElement('option');o.value=v;o.textContent=t;if(String(v)===String(cur))o.selected=true;sel.appendChild(o);}}
+const rows=()=>D?D[chain]:[];
+
+function fillFilters(){
+  const ids=[...new Set(rows().map(r=>r.p))];
+  const ps=D.productos.filter(p=>ids.includes(p.id));
+  if(!ps.some(p=>p.id===st.prod)) st.prod=(ps.find(p=>/CRECIMIENTO/.test(p.nombre))||ps[0]||{}).id??null;
+  opt($('f-prod'),ps.map(p=>[p.id,tc(p.nombre.replace(/^NUTRIBEN /,'Nutribén ')).replace(/(\d+)g$/i,'$1 g')]),st.prod);
+  const deps=[...new Set(rows().map(r=>r.d).filter(Boolean))].sort();
+  $('l-dep').hidden=!deps.length;
+  if(!deps.includes(st.dep)) st.dep='';
+  opt($('f-dep'),[['','Todos']].concat(deps.map(d=>[d,tc(d)])),st.dep);
+  fillCities();
+}
+function fillCities(){
+  const cs=[...new Set(rows().filter(r=>!st.dep||r.d===st.dep).map(r=>r.m||'Sin ciudad'))].sort((a,b)=>a.localeCompare(b,'es'));
+  if(!cs.includes(st.city)) st.city='';
+  opt($('f-city'),[['','Todas']].concat(cs.map(c=>[c,c])),st.city);
+}
+function current(){return rows().filter(r=>r.p===st.prod&&(!st.dep||r.d===st.dep)&&(!st.city||(r.m||'Sin ciudad')===st.city));}
+function maps(r){return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(CH[chain].mapa+r.s+', '+(r.m||'')+', El Salvador');}
+const ETI={2:'Hay producto',1:'Últimas unidades',0:'Sin producto'};
+
+function render(){
+  const out=$('out'); out.innerHTML='';
+  $('run').hidden=chain!=='fsn';
+  if(!D){return;}
+  const all=rows();
+  if(!all.length){
+    $('sum').textContent=''; $('stamp').textContent=''; $('warn').hidden=true;
+    out.innerHTML='<div class="empty"><strong>Aún no hay datos de '+CH[chain].nombre+'.</strong><br>Aparecerán aquí después de la primera actualización.</div>';
+    return;
+  }
+  const list=current(); const yes=list.filter(r=>r.n>0); const showAll=$('f-all').checked;
+  const where=st.city||(st.dep?tc(st.dep):'todo el país');
+  const sum=$('sum'); sum.className='big'+(yes.length?'':' none');
+  sum.innerHTML='<b>'+yes.length+'</b> de '+list.length+' sucursales con producto en '+where;
+  const ts=list.map(r=>+new Date(r.t)); const last=ts.length?Math.max(...ts):null;
+  $('stamp').textContent=last?('Dato del '+fmt(last)+'.'+(chain==='fsn'?' La web de la farmacia marca si hay o no hay; no indica cuántas latas.':'')):'';
+  const viejo=last&&(Date.now()-last)>3*864e5;
+  $('warn').hidden=!viejo; if(viejo) $('warn').textContent='Este dato tiene más de 3 días. Confirme por teléfono antes de enviar a un paciente.';
+  const show=showAll?list:yes;
+  if(!show.length){out.innerHTML='<div class="empty"><strong>Ninguna sucursal marca este producto en '+where+'.</strong><br>Pruebe con otra ciudad'+(chain==='fsn'?' o con todo el departamento':'')+', o revise la otra cadena.</div>';return;}
+  const g={}; for(const r of show){(g[r.m||'Sin ciudad']=g[r.m||'Sin ciudad']||[]).push(r);}
+  for(const m of Object.keys(g).sort((a,b)=>a.localeCompare(b,'es'))){
+    const sec=document.createElement('section'); sec.className='group';
+    const h=document.createElement('h2'); const a1=document.createElement('span'), a2=document.createElement('span');
+    a1.textContent=m; a2.textContent=g[m].filter(r=>r.n>0).length+' con producto'; h.append(a1,a2); sec.appendChild(h);
+    const l=document.createElement('div'); l.className='list';
+    g[m].sort((a,b)=>(b.n-a.n)||a.s.localeCompare(b.s,'es'));
+    for(const r of g[m]){
+      const art=document.createElement('article'); art.className='row'+(r.n===0?' no':r.n===1?' low':'');
+      const h3=document.createElement('h3'); h3.textContent=r.s;
+      const pill=document.createElement('span'); pill.className='pill'; pill.textContent=ETI[r.n];
+      const ad=document.createElement('div'); ad.className='addr'; ad.textContent=r.a||'';
+      const meta=document.createElement('div'); meta.className='meta';
+      const a=document.createElement('a'); a.href=maps(r); a.target='_blank'; a.rel='noopener'; a.textContent='Ver en Google Maps'; meta.appendChild(a);
+      art.append(h3,pill,ad,meta); l.appendChild(art);
+    }
+    sec.appendChild(l); out.appendChild(sec);
+  }
+}
+function waText(){
+  const yes=current().filter(r=>r.n>0); const where=st.city||(st.dep?tc(st.dep):'El Salvador');
+  const ts=current().map(r=>+new Date(r.t));
+  let t=$('f-prod').selectedOptions[0]?.textContent+'\n'+CH[chain].nombre+' con producto en '+where+(ts.length?' (dato del '+fmt(Math.max(...ts))+')':'')+':\n';
+  t+=yes.length?yes.map(r=>'• '+r.s+(r.m?' ('+r.m+')':'')+(r.n===1?' — últimas unidades':'')).join('\n'):'Ninguna sucursal lo marca disponible.';
+  return t+'\nConviene llamar antes de ir.';
+}
+function runState(){
+  const c=D&&D.corrida, b=$('run-btn'), m=$('run-msg');
+  const activa=c&&(c.estado==='pendiente'||c.estado==='corriendo')&&(Date.now()-new Date(c.solicitado_at))<80*6e4;
+  b.disabled=!!activa;
+  if(activa) m.textContent='Actualización en curso desde las '+new Date(c.solicitado_at).toLocaleTimeString('es-SV',{timeZone:'America/El_Salvador',hour:'numeric',minute:'2-digit'})+'. Tarda entre 10 y 30 minutos; esta página se refresca sola.';
+  else if(c&&c.estado==='error') m.textContent='La última actualización falló. Se muestran los datos anteriores.';
+  else if(!m.dataset.keep) m.textContent='';
+  return activa;
+}
+async function load(){
+  try{
+    const r=await fetch(SB+'/rest/v1/rpc/invsv_publico',{method:'POST',headers:H,body:'{}'});
+    if(!r.ok) throw new Error(r.status);
+    D=await r.json(); fillFilters(); render();
+    if(runState()) setTimeout(load,60000);
+  }catch(e){ $('sum').textContent='No se pudo cargar el inventario. Revise su conexión y vuelva a abrir la página.'; }
+}
+$('run-btn').onclick=async()=>{
+  const b=$('run-btn'), m=$('run-msg'); b.disabled=true; m.dataset.keep='1'; m.textContent='Solicitando actualización…';
+  try{
+    const r=await fetch(SB+'/functions/v1/invsv-corrida',{method:'POST',headers:H,body:JSON.stringify({departamento:st.dep||null})});
+    const j=await r.json().catch(()=>({}));
+    m.textContent=j.mensaje||(r.ok?'Actualización solicitada.':'No se pudo solicitar la actualización.');
+    if(r.ok){ delete m.dataset.keep; setTimeout(load,5000); } else b.disabled=false;
+  }catch(e){ m.textContent='No se pudo solicitar la actualización. Revise su conexión.'; b.disabled=false; }
+};
+$('f-prod').onchange=e=>{st.prod=+e.target.value;render();};
+$('f-dep').onchange=e=>{st.dep=e.target.value;fillCities();render();};
+$('f-city').onchange=e=>{st.city=e.target.value;render();};
+$('f-all').onchange=render;
+for(const c of ['fsn','fv']) $('chain-'+c).onclick=()=>{chain=c;$('chain-fsn').setAttribute('aria-pressed',c==='fsn');$('chain-fv').setAttribute('aria-pressed',c==='fv');if(D){fillFilters();}render();};
+$('copy').onclick=async()=>{const b=$('copy');try{await navigator.clipboard.writeText(waText());b.textContent='Lista copiada';}catch(e){b.textContent='No se pudo copiar';}setTimeout(()=>b.textContent='Copiar lista para WhatsApp',2000);};
+$('foot').textContent='Fuentes: disponibilidad para retiro en sala de farmaciasannicolas.com y reporte diario de inventario de Farma Value. La existencia cambia durante el día; confirme por teléfono antes de enviar a un paciente.';
+load();
+</script>
+</body>
+</html>

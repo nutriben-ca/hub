@@ -1,0 +1,51 @@
+name: Inventario SV (San Nicolás)
+
+on:
+  schedule:
+    - cron: "40 11 * * *"   # 5:40 a. m. hora de El Salvador
+  workflow_dispatch:
+    inputs:
+      corrida_id:
+        description: "Id de la corrida en invsv_corridas (lo envía el botón del hub)"
+        required: false
+      departamento:
+        description: "Departamento a recorrer (vacío = todo el país)"
+        required: false
+
+concurrency:
+  group: inventario-sv
+  cancel-in-progress: false
+
+jobs:
+  fsn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: robot/inventario-sv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node fsn.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.INVSV_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.INVSV_SUPABASE_SERVICE_KEY }}
+          FSN_NOMBRE: ${{ secrets.FSN_NOMBRE }}
+          FSN_APELLIDO: ${{ secrets.FSN_APELLIDO }}
+          FSN_DOC_TIPO: ${{ secrets.FSN_DOC_TIPO }}
+          FSN_DOC_NUM: ${{ secrets.FSN_DOC_NUM }}
+          FSN_EMAIL: ${{ secrets.FSN_EMAIL }}
+          FSN_TEL: ${{ secrets.FSN_TEL }}
+          CORRIDA_ID: ${{ inputs.corrida_id }}
+          DEPARTAMENTO: ${{ inputs.departamento }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas
+          path: robot/inventario-sv/capturas
+          if-no-files-found: ignore
+          retention-days: 5
