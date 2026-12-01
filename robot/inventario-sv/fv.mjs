@@ -45,19 +45,22 @@ try {
   await page.waitForLoadState('domcontentloaded');
   await foto(page, '02-filtros');
 
-  // 3) Filtros fijos (los campos se confirman con la primera corrida de prueba)
-  // Sucursales: "Todas"; Productos: "Todos" (ambos son enlaces junto a su etiqueta)
+  // 3) Filtros fijos. Los selects se buscan por las opciones que contienen, no por la etiqueta.
+  const elegirOpcion = async (opcion, nombre) => {
+    const sel = page.locator('select:visible').filter({ has: page.locator(`option:text-is("${opcion}")`) }).first();
+    await sel.selectOption({ label: opcion }).catch(() => paso(`aviso: no se pudo elegir "${opcion}" en ${nombre}`));
+  };
   const bloque = (etiqueta) => page.locator(`text=${etiqueta}`).locator('xpath=..');
-  await bloque('Sucursal(es):').getByText('Todas', { exact: true }).click().catch(() => paso('aviso: no se pudo pulsar "Todas" en sucursales'));
-  await bloque('Producto(s):').getByText('Todos', { exact: true }).click().catch(() => paso('aviso: no se pudo pulsar "Todos" en productos'));
-  await page.selectOption('select:near(:text("Mínimo de Existencia"))', { label: '0 Existencia' }).catch(() => paso('aviso: mínimo de existencia'));
-  await page.selectOption('select:near(:text("Distribución de Producto"))', { label: 'Todos' }).catch(() => paso('aviso: distribución'));
-  await page.selectOption('select:near(:text("Estado:"))', { label: 'Activos' }).catch(() => paso('aviso: estado'));
-  await page.selectOption('select:near(:text("Formato:"))', { label: 'Una Columna por Sucursal' }).catch(() => paso('aviso: formato'));
+  await bloque('Sucursal(es):').getByText('Todas', { exact: true }).click().catch(() => paso('aviso: sucursales "Todas"'));
+  await bloque('Producto(s):').getByText('Todos', { exact: true }).click().catch(() => paso('aviso: productos "Todos"'));
+  await elegirOpcion('0 Existencia', 'existencia mínima');
+  await elegirOpcion('Todos', 'distribución');
+  await elegirOpcion('Activos', 'estado');
+  await elegirOpcion('Sucursal como Columna', 'formato');
   await foto(page, '03-filtros-aplicados');
 
   // 4) Cargar (tabla en pantalla)
-  await page.getByRole('button', { name: 'Cargar' }).click();
+  await page.locator('input[value="Cargar"]:visible, button:visible:has-text("Cargar")').first().click();
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForTimeout(3000);
   await foto(page, '04-resultado');
