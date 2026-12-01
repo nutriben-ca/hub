@@ -3,6 +3,9 @@ name: Inventario Farma Value (El Salvador)
 on:
   workflow_dispatch:
     inputs:
+      corrida_id:
+        description: "Id de la corrida en invsv_corridas (lo envía el botón del hub)"
+        required: false
       dry_run:
         description: "1 = solo leer y guardar capturas (no escribe en la base)"
         required: false
@@ -31,6 +34,7 @@ jobs:
           FV_USUARIO: ${{ secrets.FV_USUARIO }}
           FV_PASSWORD: ${{ secrets.FV_PASSWORD }}
           DRY_RUN: ${{ inputs.dry_run }}
+          CORRIDA_ID: ${{ inputs.corrida_id }}
           SUPABASE_URL: ${{ secrets.INVSV_SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.INVSV_SUPABASE_SERVICE_KEY }}
       - if: always()

@@ -16,6 +16,7 @@ const DRY_RUN = (process.env.DRY_RUN || '1') !== '0';
 const SB_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
 const SB_KEY = (process.env.SUPABASE_SERVICE_KEY || '').trim();
 const CAP = 'capturas';
+let corridaId = (process.env.CORRIDA_ID || '').trim();
 const EXCLUIR = new Set(['FE00', 'FE99', 'FE996']);
 const MIN_SUCURSALES = 37;
 
@@ -53,11 +54,21 @@ async function sb(path, { method = 'GET', body, prefer } = {}) {
   return texto ? JSON.parse(texto) : null;
 }
 
+async function corrida(patch) {
+  if (DRY_RUN || !SB_URL) return;
+  if (!corridaId) {
+    const [row] = await sb('invsv_corridas', { method: 'POST', prefer: 'return=representation', body: { cadena: 'fv', origen: 'programada', ...patch } });
+    corridaId = String(row.id);
+  } else {
+    await sb(`invsv_corridas?id=eq.${corridaId}`, { method: 'PATCH', body: patch });
+  }
+}
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 page.setDefaultTimeout(30000);
 
 try {
+  await corrida({ estado: 'corriendo', inicio_at: new Date().toISOString() });
   // 1) Ingreso
   paso('abriendo portal');
   // El portal responde a ratos (sobre todo a fin de mes): hasta tres intentos.
@@ -180,10 +191,12 @@ try {
       method: 'POST', body: lote, prefer: 'resolution=merge-duplicates,return=minimal',
     });
     paso(`carga real: ${lote.length} filas escritas en cup_inventario`);
+    await corrida({ estado: 'ok', fin_at: new Date().toISOString(), sucursales: sucIds.length });
   }
 } catch (e) {
   await foto(page, 'error');
   console.error(`[fv] ERROR: ${e.message}`);
+  await corrida({ estado: 'error', fin_at: new Date().toISOString(), detalle: String(e.message).slice(0, 400) }).catch(() => {});
   process.exitCode = 1;
 } finally {
   await browser.close();

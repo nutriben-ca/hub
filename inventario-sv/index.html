@@ -100,7 +100,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);padd
   <div class="stamp" id="stamp"></div>
   <div class="warn" id="warn" hidden></div>
   <div class="run" id="run" hidden>
-    <button type="button" class="btn" id="run-btn">Actualizar San Nicolás ahora</button>
+    <button type="button" class="btn" id="run-btn">Actualizar ahora</button>
     <span id="run-msg"></span>
   </div>
   <label class="toggle" for="f-all"><input type="checkbox" id="f-all"> Mostrar también las sucursales sin producto</label>
@@ -143,7 +143,7 @@ const ETI={2:'Hay producto',1:'Últimas unidades',0:'Sin producto'};
 
 function render(){
   const out=$('out'); out.innerHTML='';
-  $('run').hidden=chain!=='fsn';
+  $('run').hidden=false;runState();
   if(!D){return;}
   const all=rows();
   if(!all.length){
@@ -156,7 +156,7 @@ function render(){
   const sum=$('sum'); sum.className='big'+(yes.length?'':' none');
   sum.innerHTML='<b>'+yes.length+'</b> de '+list.length+' sucursales con producto en '+where;
   const ts=list.map(r=>+new Date(r.t)); const last=ts.length?Math.max(...ts):null;
-  $('stamp').textContent=last?(chain==='fv'?'Corte del reporte: '+fmt(last)+'. Cargado desde SalesPilot.':'Dato del '+fmt(last)+'. La web de la farmacia marca si hay o no hay; no indica cuántas latas.'):'';
+  $('stamp').textContent=last?(chain==='fv'?'Lectura del inventario: '+fmt(last)+'. Tomado del portal de Farma Value.':'Dato del '+fmt(last)+'. La web de la farmacia marca si hay o no hay; no indica cuántas latas.'):'';
   const viejo=last&&(Date.now()-last)>3*864e5;
   $('warn').hidden=!viejo; if(viejo) $('warn').textContent='Este dato tiene más de 3 días. Confirme por teléfono antes de enviar a un paciente.';
   const show=showAll?list:yes;
@@ -188,10 +188,10 @@ function waText(){
   return t+'\nConviene llamar antes de ir.';
 }
 function runState(){
-  const c=D&&D.corrida, b=$('run-btn'), m=$('run-msg');
+  const c=D&&(chain==='fv'?D.corrida_fv:D.corrida), b=$('run-btn'), m=$('run-msg'); const dur=chain==='fv'?'Tarda unos minutos':'Tarda entre 10 y 30 minutos';
   const activa=c&&(c.estado==='pendiente'||c.estado==='corriendo')&&(Date.now()-new Date(c.solicitado_at))<80*6e4;
   b.disabled=!!activa;
-  if(activa) m.textContent='Actualización en curso desde las '+new Date(c.solicitado_at).toLocaleTimeString('es-SV',{timeZone:'America/El_Salvador',hour:'numeric',minute:'2-digit'})+'. Tarda entre 10 y 30 minutos; esta página se refresca sola.';
+  if(activa) m.textContent='Actualización en curso desde las '+new Date(c.solicitado_at).toLocaleTimeString('es-SV',{timeZone:'America/El_Salvador',hour:'numeric',minute:'2-digit'})+'. '+dur+'; esta página se refresca sola.';
   else if(c&&c.estado==='error') m.textContent='La última actualización falló. Se muestran los datos anteriores.';
   else if(!m.dataset.keep) m.textContent='';
   return activa;
@@ -207,7 +207,7 @@ async function load(){
 $('run-btn').onclick=async()=>{
   const b=$('run-btn'), m=$('run-msg'); b.disabled=true; m.dataset.keep='1'; m.textContent='Solicitando actualización…';
   try{
-    const r=await fetch(SB+'/functions/v1/invsv-corrida',{method:'POST',headers:H,body:JSON.stringify({departamento:st.dep||null})});
+    const r=await fetch(SB+'/functions/v1/'+(chain==='fv'?'fv-corrida':'invsv-corrida'),{method:'POST',headers:H,body:JSON.stringify({departamento:st.dep||null})});
     const j=await r.json().catch(()=>({}));
     m.textContent=j.mensaje||(r.ok?'Actualización solicitada.':'No se pudo solicitar la actualización.');
     if(r.ok){ delete m.dataset.keep; setTimeout(load,5000); } else b.disabled=false;
@@ -218,7 +218,7 @@ $('f-dep').onchange=e=>{st.dep=e.target.value;fillCities();render();};
 $('f-city').onchange=e=>{st.city=e.target.value;render();};
 $('f-all').onchange=render;
 $('f-q').oninput=e=>{st.q=e.target.value;render();};
-for(const c of ['fsn','fv']) $('chain-'+c).onclick=()=>{chain=c;$('chain-fsn').setAttribute('aria-pressed',c==='fsn');$('chain-fv').setAttribute('aria-pressed',c==='fv');if(D){fillFilters();}render();};
+for(const c of ['fsn','fv']) $('chain-'+c).onclick=()=>{chain=c;$('chain-fsn').setAttribute('aria-pressed',c==='fsn');$('chain-fv').setAttribute('aria-pressed',c==='fv');if(D){fillFilters();}$('run-msg').textContent='';delete $('run-msg').dataset.keep;render();};
 $('copy').onclick=async()=>{const b=$('copy');try{await navigator.clipboard.writeText(waText());b.textContent='Lista copiada';}catch(e){b.textContent='No se pudo copiar';}setTimeout(()=>b.textContent='Copiar lista para WhatsApp',2000);};
 $('foot').textContent='Fuentes: disponibilidad para retiro en sala de farmaciasannicolas.com y reporte diario de inventario de Farma Value. La existencia cambia durante el día; confirme por teléfono antes de enviar a un paciente.';
 load();
