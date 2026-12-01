@@ -180,6 +180,7 @@
     <h1>Nutriben · Potencial Recetario</h1>
     <p>Herramienta de campo — equipo MR · v2.5</p>
   </div>
+  <button id="btn-salir" onclick="salir()" style="display:none;margin-left:auto;background:none;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer">Salir</button>
   <div class="sync-dot" id="sync-dot" title="Estado de conexión"></div>
 </div>
 <div class="tab-bar" id="tab-bar">
@@ -452,6 +453,24 @@
   </div>
 </div>
 
+<!-- LOGIN EQUIPO (no aplica a médicos que entran por link) -->
+<div id="login-gate" class="modal-overlay hidden" style="background:var(--gris-bg);z-index:300">
+  <form class="modal-box" id="login-form" onsubmit="entrar(event)">
+    <h2>Ingreso del equipo</h2>
+    <p>Usa la misma cuenta de la app de gastos.</p>
+    <div id="login-checking" style="text-align:center;padding:10px 0"><div class="loading-spin"></div></div>
+    <div id="login-fields" style="display:none">
+      <label class="modal-label" for="lg-em">Correo</label>
+      <input class="input-field" id="lg-em" type="email" autocomplete="username" required>
+      <label class="modal-label" for="lg-pw">Contraseña</label>
+      <input class="input-field" id="lg-pw" type="password" autocomplete="current-password" required>
+      <div id="lg-err" style="color:#c0392b;font-size:13px;font-weight:600;min-height:18px"></div>
+      <button class="btn-primary" id="lg-btn" style="margin-top:8px">Ingresar</button>
+      <p style="font-size:12px;margin:12px 0 0;text-align:center">¿Olvidaste tu contraseña? Cámbiala en la <a href="https://nutriben-ca.github.io/gastos/" target="_blank" rel="noopener">app de gastos</a>.</p>
+    </div>
+  </form>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 // ══════════════════════════════════════
 //  CONFIG
@@ -517,7 +536,9 @@ function sbHeaders(extra) {
   };
   // Las nuevas sb_publishable_ keys NO van en Authorization: Bearer
   // Solo las legacy eyJ... van en ambos headers
-  if (!isNew) {
+  if (TOKEN) {
+    h['Authorization'] = `Bearer ${TOKEN}`;   // sesión del equipo
+  } else if (!isNew) {
     h['Authorization'] = `Bearer ${CFG.key}`;
   }
   if (extra) Object.assign(h, extra);
@@ -703,7 +724,7 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;
 async function yaEncuestado(medId) {
   if (!medId || !CFG.url || !CFG.key) return null;
   try {
-    const r = await fetch(sbRestUrl(`encuestas_v2?medico_id=eq.${medId}&select=id,fecha,via,mr_nombre&limit=1`), {headers: sbHeaders()});
+    const r = await fetch(sbRestUrl('rpc/enc_ya_encuestado'), {method:'POST', headers: sbHeaders(), body: JSON.stringify({p_medico_id: Number(medId)})});
     const d = await r.json();
     return (Array.isArray(d) && d.length) ? d[0] : null;
   } catch(e) { return null; }
@@ -779,7 +800,7 @@ async function initFromUrl() {
   await new Promise(r => setTimeout(r, 600));
   if (!CFG.url || !CFG.key) return;
   try {
-    const r = await fetch(sbRestUrl(`medicos_panel?id=eq.${medId}&select=id,nombre,ciudad,especialidad,mr&limit=1`), {headers: sbHeaders()});
+    const r = await fetch(sbRestUrl('rpc/enc_medico_link'), {method:'POST', headers: sbHeaders(), body: JSON.stringify({p_id: Number(medId)})});
     const data = await r.json();
     if (!data.length) return;
     const m = data[0];
@@ -1114,9 +1135,66 @@ async function exportCSV() {
 }
 
 // ══════════════════════════════════════
+//  SESIÓN DEL EQUIPO (cuenta de la app de gastos)
+//  Sin sesión solo se puede responder por link (?med=ID).
+// ══════════════════════════════════════
+let TOKEN = null, sbAuth = null;
+function gate(estado) { // 'oculto' | 'verificando' | 'login'
+  const g = document.getElementById('login-gate');
+  g.classList.toggle('hidden', estado === 'oculto');
+  document.getElementById('login-checking').style.display = estado === 'verificando' ? 'block' : 'none';
+  document.getElementById('login-fields').style.display = estado === 'login' ? 'block' : 'none';
+  document.getElementById('btn-salir').style.display = (estado === 'oculto' && TOKEN) ? 'block' : 'none';
+  if (estado === 'login') setTimeout(()=>document.getElementById('lg-em').focus(), 50);
+}
+async function esEquipo() {
+  try {
+    const r = await fetch(sbRestUrl('rpc/enc_es_equipo'), {method:'POST', headers: sbHeaders(), body: '{}'});
+    return r.ok && (await r.json()) === true;
+  } catch(e) { return null; } // null = sin conexión
+}
+async function validar(session) {
+  TOKEN = session ? session.access_token : null;
+  if (!TOKEN) { gate('login'); return; }
+  const ok = await esEquipo();
+  if (ok === false) { await sbAuth.auth.signOut(); TOKEN = null; gate('login');
+    document.getElementById('lg-err').textContent = 'Tu cuenta no está activa. Contacta a Gerencia.'; return; }
+  gate('oculto'); // ok o sin señal: dejar trabajar (la encuesta se encola)
+  if (document.getElementById('screen-dashboard').classList.contains('active')) loadDashboard();
+}
+function iniciarSesion() {
+  if (esLink()) return; // el médico nunca ve login
+  if (!window.supabase) { gate('login'); document.getElementById('lg-err').textContent = 'No se pudo cargar el ingreso. Revisa tu conexión y recarga.'; return; }
+  gate('verificando');
+  // misma sesión que Plan de Acción / Ciclos (mismo dominio)
+  sbAuth = window.supabase.createClient(CFG.url, CFG.key, {auth:{persistSession:true, autoRefreshToken:true, storageKey:'nb-plan-auth'}});
+  sbAuth.auth.onAuthStateChange((ev, session) => {
+    if (ev === 'TOKEN_REFRESHED' && session) TOKEN = session.access_token;
+    if (ev === 'SIGNED_OUT') { TOKEN = null; gate('login'); }
+  });
+  sbAuth.auth.getSession().then(r => validar(r.data && r.data.session), () => gate('login'));
+}
+async function entrar(ev) {
+  ev.preventDefault();
+  const b = document.getElementById('lg-btn'), err = document.getElementById('lg-err');
+  b.disabled = true; b.textContent = 'Ingresando…'; err.textContent = '';
+  try {
+    const r = await sbAuth.auth.signInWithPassword({email: document.getElementById('lg-em').value.trim().toLowerCase(), password: document.getElementById('lg-pw').value});
+    if (r.error) err.textContent = 'Correo o contraseña incorrectos.';
+    else { document.getElementById('lg-pw').value = ''; await validar(r.data.session); }
+  } catch(e) { err.textContent = 'No se pudo conectar. Intenta de nuevo.'; }
+  b.disabled = false; b.textContent = 'Ingresar';
+}
+async function salir() {
+  if (!confirm('¿Cerrar sesión en este teléfono? También se cierra en Plan de Acción.')) return;
+  await sbAuth.auth.signOut();
+}
+
+// ══════════════════════════════════════
 //  INIT
 // ══════════════════════════════════════
 loadConfig();
+iniciarSesion();
 // Modo médico (?med=ID): ocultar pestañas y botón "Ver dashboard"
 if (esLink()) {
   document.getElementById('tab-bar').style.display = 'none';
