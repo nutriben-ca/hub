@@ -49,7 +49,8 @@ async function sb(path, { method = 'GET', body, prefer } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!r.ok) throw new Error(`Supabase ${r.status}: ${(await r.text()).slice(0, 300)}`);
-  return r.status === 204 ? null : r.json();
+  const texto = await r.text();
+  return texto ? JSON.parse(texto) : null;
 }
 
 const browser = await chromium.launch();
