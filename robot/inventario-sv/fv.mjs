@@ -29,7 +29,7 @@ const foto = async (page, nombre) => {
 };
 const sinAcento = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 // "FE01 - SSV (Escalon)" -> "SSV (ESCALON)"; "Farma Value SSV (Escalon)" -> "SSV (ESCALON)"
-const claveSucursal = (s) => sinAcento(s.replace(/^FE\d+\s*-\s*/i, '').replace(/^FARMA VALUE\s*/i, ''));
+const claveSucursal = (s) => sinAcento(s.replace(/^FE\d+\s*-\s*/i, '').replace(/^FARMA VALUE\s*/i, '')).replace(/[^A-Z0-9]/g, '');
 
 // Nombre del portal -> id en cup_productos
 const PRODUCTOS = [
