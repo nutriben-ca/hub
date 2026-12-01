@@ -1,0 +1,40 @@
+name: Inventario Farma Value (El Salvador)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "1 = solo leer y guardar capturas (no escribe en la base)"
+        required: false
+        default: "1"
+
+concurrency:
+  group: farmavalue-inventario
+  cancel-in-progress: false
+
+jobs:
+  fv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: robot/inventario-sv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node fv.mjs
+        env:
+          FV_USUARIO: ${{ secrets.FV_USUARIO }}
+          FV_PASSWORD: ${{ secrets.FV_PASSWORD }}
+          DRY_RUN: ${{ inputs.dry_run }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-farmavalue
+          path: robot/inventario-sv/capturas
+          if-no-files-found: ignore
+          retention-days: 5
