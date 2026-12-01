@@ -88,6 +88,7 @@ footer{color:var(--muted);font-size:.82rem;border-top:1px solid var(--line);padd
     <label for="f-prod">Producto<select id="f-prod"></select></label>
     <label for="f-dep" id="l-dep">Departamento<select id="f-dep"></select></label>
     <label for="f-city">Ciudad<select id="f-city"></select></label>
+    <label for="f-q">Buscar sucursal<input id="f-q" type="search" placeholder="Nombre o ciudad" autocomplete="off"></label>
   </div>
 
   <div class="summary">
@@ -114,7 +115,7 @@ const H={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json
 const $=id=>document.getElementById(id);
 const CH={fsn:{nombre:'Farmacias San Nicolás',mapa:'Farmacia San Nicolás '},fv:{nombre:'Farma Value',mapa:''}};
 let D=null, chain='fsn';
-const st={prod:null,dep:'',city:''};
+const st={prod:null,dep:'',city:'',q:''};
 const tc=s=>(s||'').toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());
 const fmt=t=>new Date(t).toLocaleString('es-SV',{timeZone:'America/El_Salvador',weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'});
 function opt(sel,items,cur){sel.innerHTML='';for(const [v,t] of items){const o=document.createElement('option');o.value=v;o.textContent=t;if(String(v)===String(cur))o.selected=true;sel.appendChild(o);}}
@@ -136,7 +137,7 @@ function fillCities(){
   if(!cs.includes(st.city)) st.city='';
   opt($('f-city'),[['','Todas']].concat(cs.map(c=>[c,c])),st.city);
 }
-function current(){return rows().filter(r=>r.p===st.prod&&(!st.dep||r.d===st.dep)&&(!st.city||(r.m||'Sin ciudad')===st.city));}
+function current(){const q=st.q.trim().toLowerCase();return rows().filter(r=>r.p===st.prod&&(!st.dep||r.d===st.dep)&&(!st.city||(r.m||'Sin ciudad')===st.city)&&(!q||(r.s+' '+(r.m||'')+' '+(r.a||'')).toLowerCase().includes(q)));}
 function maps(r){return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(CH[chain].mapa+r.s+', '+(r.m||'')+', El Salvador');}
 const ETI={2:'Hay producto',1:'Últimas unidades',0:'Sin producto'};
 
@@ -155,7 +156,7 @@ function render(){
   const sum=$('sum'); sum.className='big'+(yes.length?'':' none');
   sum.innerHTML='<b>'+yes.length+'</b> de '+list.length+' sucursales con producto en '+where;
   const ts=list.map(r=>+new Date(r.t)); const last=ts.length?Math.max(...ts):null;
-  $('stamp').textContent=last?('Dato del '+fmt(last)+'.'+(chain==='fsn'?' La web de la farmacia marca si hay o no hay; no indica cuántas latas.':'')):'';
+  $('stamp').textContent=last?(chain==='fv'?'Corte del reporte: '+fmt(last)+'. Cargado desde SalesPilot.':'Dato del '+fmt(last)+'. La web de la farmacia marca si hay o no hay; no indica cuántas latas.'):'';
   const viejo=last&&(Date.now()-last)>3*864e5;
   $('warn').hidden=!viejo; if(viejo) $('warn').textContent='Este dato tiene más de 3 días. Confirme por teléfono antes de enviar a un paciente.';
   const show=showAll?list:yes;
@@ -216,6 +217,7 @@ $('f-prod').onchange=e=>{st.prod=+e.target.value;render();};
 $('f-dep').onchange=e=>{st.dep=e.target.value;fillCities();render();};
 $('f-city').onchange=e=>{st.city=e.target.value;render();};
 $('f-all').onchange=render;
+$('f-q').oninput=e=>{st.q=e.target.value;render();};
 for(const c of ['fsn','fv']) $('chain-'+c).onclick=()=>{chain=c;$('chain-fsn').setAttribute('aria-pressed',c==='fsn');$('chain-fv').setAttribute('aria-pressed',c==='fv');if(D){fillFilters();}render();};
 $('copy').onclick=async()=>{const b=$('copy');try{await navigator.clipboard.writeText(waText());b.textContent='Lista copiada';}catch(e){b.textContent='No se pudo copiar';}setTimeout(()=>b.textContent='Copiar lista para WhatsApp',2000);};
 $('foot').textContent='Fuentes: disponibilidad para retiro en sala de farmaciasannicolas.com y reporte diario de inventario de Farma Value. La existencia cambia durante el día; confirme por teléfono antes de enviar a un paciente.';
