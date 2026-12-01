@@ -59,7 +59,18 @@ page.setDefaultTimeout(30000);
 try {
   // 1) Ingreso
   paso('abriendo portal');
-  await page.goto(URL_PORTAL, { waitUntil: 'domcontentloaded' });
+  // El portal responde a ratos (sobre todo a fin de mes): hasta tres intentos.
+  for (let intento = 1; ; intento++) {
+    try {
+      await page.goto(URL_PORTAL, { waitUntil: 'commit', timeout: 90000 });
+      await page.locator('input[type="password"]:visible').first().waitFor({ timeout: 90000 });
+      break;
+    } catch (e) {
+      paso(`intento ${intento} de abrir el portal falló: ${e.message.split('\n')[0]}`);
+      if (intento >= 3) throw e;
+      await page.waitForTimeout(20000);
+    }
+  }
   await foto(page, '01-login');
   const pass = page.locator('input[type="password"]:visible').first();
   await pass.waitFor();
