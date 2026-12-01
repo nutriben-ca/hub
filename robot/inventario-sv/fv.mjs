@@ -73,6 +73,21 @@ try {
   fs.writeFileSync(`${CAP}/fv-resultado.html`, await page.content());
   const filas = tablas.reduce((n, t) => n + t.length, 0);
   paso(`tablas encontradas: ${tablas.length}, filas: ${filas}`);
+  // Resumen en el log (el artefacto no siempre es descargable): encabezados, muestra y conteos.
+  tablas.forEach((t, i) => {
+    paso(`tabla ${i}: ${t.length} filas; encabezado: ${JSON.stringify(t[0] || [])}`);
+    t.slice(1, 4).forEach((f) => paso(`  muestra: ${JSON.stringify(f)}`));
+  });
+  const principal = tablas.reduce((a, b) => (b.length > a.length ? b : a), []);
+  const idxSuc = principal[0] ? principal[0].findIndex((h) => /sucursal/i.test(h)) : -1;
+  const idxExi = principal[0] ? principal[0].findIndex((h) => /existencia/i.test(h)) : -1;
+  if (idxSuc >= 0) {
+    const conteo = {};
+    principal.slice(1).forEach((f) => { const k = f[idxSuc]; conteo[k] = (conteo[k] || 0) + 1; });
+    paso(`sucursales distintas: ${Object.keys(conteo).length} -> ${Object.keys(conteo).join(' ')}`);
+    const hidro = principal.slice(1).filter((f) => /hidrolizada 1/i.test(f.join(' ')));
+    paso(`filas Hidrolizada 1: ${hidro.length}; existencia total: ${hidro.reduce((n, f) => n + (Number(f[idxExi]) || 0), 0)}`);
+  }
   if (!filas) throw new Error('No se encontró ninguna tabla después de "Cargar"');
 
   if (DRY_RUN) {
