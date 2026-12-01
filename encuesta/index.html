@@ -182,7 +182,7 @@
   </div>
   <div class="sync-dot" id="sync-dot" title="Estado de conexión"></div>
 </div>
-<div class="tab-bar">
+<div class="tab-bar" id="tab-bar">
   <button class="tab-btn active" onclick="showTab('survey')">📋 Encuesta</button>
   <button class="tab-btn" onclick="showTab('dashboard')">📊 Dashboard</button>
   <button class="tab-btn" onclick="showTab('link')">🔗 Link</button>
@@ -326,7 +326,7 @@
       <p id="success-msg">Datos enviados a Supabase correctamente.</p>
       <div class="summary-pills" id="summary-pills"></div>
       <button class="btn-primary" onclick="newSurvey()" style="margin-top:4px">+ Nueva encuesta</button>
-      <button class="btn-secondary" onclick="showTab('dashboard')" style="margin-top:8px">Ver dashboard →</button>
+      <button class="btn-secondary" id="btn-ver-dash" onclick="showTab('dashboard')" style="margin-top:8px">Ver dashboard →</button>
     </div>
   </div>
 </div>
@@ -673,10 +673,12 @@ setInterval(()=>{ if (navigator.onLine) syncPendientes(); }, 60000);
 //  TABS
 // ══════════════════════════════════════
 function showTab(tab) {
+  // Médico que entra por link (?med=ID): solo puede ver la encuesta
+  if (esLink() && tab !== 'survey') tab = 'survey';
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById('screen-'+tab).classList.add('active');
-  const idx = {survey:0,dashboard:1,config:2}[tab];
+  const idx = {survey:0,dashboard:1,link:2,config:3}[tab];
   document.querySelectorAll('.tab-btn')[idx].classList.add('active');
   if (tab==='dashboard') loadDashboard();
 }
@@ -1115,6 +1117,11 @@ async function exportCSV() {
 //  INIT
 // ══════════════════════════════════════
 loadConfig();
+// Modo médico (?med=ID): ocultar pestañas y botón "Ver dashboard"
+if (esLink()) {
+  document.getElementById('tab-bar').style.display = 'none';
+  document.getElementById('btn-ver-dash').style.display = 'none';
+}
 startAutoRefresh();
 initFromUrl();
 renderPendientes();
