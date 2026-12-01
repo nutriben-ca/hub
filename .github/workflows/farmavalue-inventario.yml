@@ -31,6 +31,8 @@ jobs:
           FV_USUARIO: ${{ secrets.FV_USUARIO }}
           FV_PASSWORD: ${{ secrets.FV_PASSWORD }}
           DRY_RUN: ${{ inputs.dry_run }}
+          SUPABASE_URL: ${{ secrets.INVSV_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.INVSV_SUPABASE_SERVICE_KEY }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
