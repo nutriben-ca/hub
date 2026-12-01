@@ -1,8 +1,7 @@
 name: Inventario SV (San Nicolás)
 
 on:
-  schedule:
-    - cron: "40 11 * * *"   # 5:40 a. m. hora de El Salvador
+  # La corrida diaria la dispara Supabase (pg_cron -> invsv-corrida).
   workflow_dispatch:
     inputs:
       corrida_id:
