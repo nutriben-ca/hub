@@ -171,6 +171,10 @@ try {
     paso('MODO PRUEBA: no se escribió nada en la base.');
   } else {
     const lote = [...cargar.values()];
+    // Quitar filas viejas de estas farmacias para productos que ya no aparecen en el portal.
+    const sucIds = [...new Set(lote.map((r) => r.sucursal_id))];
+    const prodIds = [...new Set(lote.map((r) => r.producto_id))];
+    await sb(`cup_inventario?sucursal_id=in.(${sucIds.join(',')})&producto_id=not.in.(${prodIds.join(',')})`, { method: 'DELETE', prefer: 'return=minimal' });
     await sb('cup_inventario?on_conflict=sucursal_id,producto_id', {
       method: 'POST', body: lote, prefer: 'resolution=merge-duplicates,return=minimal',
     });
