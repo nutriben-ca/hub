@@ -98,10 +98,13 @@ try {
   await elegirOpcion('Todos', 'distribución');
   await elegirOpcion('Activos', 'estado');
   await elegirOpcion('Sucursal como Columna', 'formato');
+  // Cambiar un filtro recarga la página del portal: esperar a que termine antes de pulsar Cargar.
+  await page.waitForLoadState('load', { timeout: 90000 }).catch(() => {});
+  await page.waitForTimeout(3000);
   await foto(page, '03-filtros-aplicados');
 
   // 4) Cargar (tabla en pantalla)
-  await page.locator('input[value="Cargar"]:visible, button:visible:has-text("Cargar")').first().click();
+  await page.locator('input[value="Cargar"]:visible, button:visible:has-text("Cargar")').first().click({ timeout: 90000 });
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForTimeout(3000);
   await foto(page, '04-resultado');
