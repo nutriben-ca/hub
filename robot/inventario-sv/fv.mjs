@@ -84,13 +84,24 @@ try {
     }
   }
   await foto(page, '01-login');
-  const pass = page.locator('input[type="password"]:visible').first();
-  await pass.waitFor();
-  const user = page.locator('input:visible:not([type="password"]):not([type="hidden"])').first();
-  await user.fill(USUARIO);
-  await pass.fill(PASSWORD);
-  await pass.press('Enter');
-  await page.getByText('Cerrar sesión').waitFor({ timeout: 60000 });
+  // Enviar usuario y clave: el portal a veces no responde, así que se reintenta (hasta 3 veces).
+  for (let intento = 1; ; intento++) {
+    try {
+      const pass = page.locator('input[type="password"]:visible').first();
+      await pass.waitFor({ timeout: 60000 });
+      const user = page.locator('input:visible:not([type="password"]):not([type="hidden"])').first();
+      await user.fill(USUARIO);
+      await pass.fill(PASSWORD);
+      await pass.press('Enter', { noWaitAfter: true });
+      await page.getByText('Cerrar sesión').waitFor({ timeout: 90000 });
+      break;
+    } catch (e) {
+      paso(`intento ${intento} de iniciar sesión falló: ${e.message.split('\n')[0]}`);
+      if (intento >= 3) throw e;
+      await page.waitForTimeout(15000);
+      await page.goto(URL_PORTAL, { waitUntil: 'commit', timeout: 90000 }).catch(() => {});
+    }
+  }
   paso('sesión iniciada');
 
   // 2) Reportes → Inventarios
