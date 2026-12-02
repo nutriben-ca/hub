@@ -65,7 +65,7 @@ async function corrida(patch) {
 }
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-page.setDefaultTimeout(30000);
+page.setDefaultTimeout(120000); // el portal a veces tarda hasta 1 min o más en responder
 
 try {
   await corrida({ estado: 'corriendo', inicio_at: new Date().toISOString() });
@@ -74,13 +74,13 @@ try {
   // El portal responde a ratos (sobre todo a fin de mes): hasta tres intentos.
   for (let intento = 1; ; intento++) {
     try {
-      await page.goto(URL_PORTAL, { waitUntil: 'commit', timeout: 90000 });
-      await page.locator('input[type="password"]:visible').first().waitFor({ timeout: 90000 });
+      await page.goto(URL_PORTAL, { waitUntil: 'commit', timeout: 150000 });
+      await page.locator('input[type="password"]:visible').first().waitFor({ timeout: 150000 });
       break;
     } catch (e) {
       paso(`intento ${intento} de abrir el portal falló: ${e.message.split('\n')[0]}`);
       if (intento >= 3) throw e;
-      await page.waitForTimeout(20000);
+      await page.waitForTimeout(30000);
     }
   }
   await foto(page, '01-login');
@@ -88,18 +88,18 @@ try {
   for (let intento = 1; ; intento++) {
     try {
       const pass = page.locator('input[type="password"]:visible').first();
-      await pass.waitFor({ timeout: 60000 });
+      await pass.waitFor({ timeout: 150000 });
       const user = page.locator('input:visible:not([type="password"]):not([type="hidden"])').first();
       await user.fill(USUARIO);
       await pass.fill(PASSWORD);
       await pass.press('Enter', { noWaitAfter: true });
-      await page.getByText('Cerrar sesión').waitFor({ timeout: 90000 });
+      await page.getByText('Cerrar sesión').waitFor({ timeout: 150000 });
       break;
     } catch (e) {
       paso(`intento ${intento} de iniciar sesión falló: ${e.message.split('\n')[0]}`);
       if (intento >= 3) throw e;
-      await page.waitForTimeout(15000);
-      await page.goto(URL_PORTAL, { waitUntil: 'commit', timeout: 90000 }).catch(() => {});
+      await page.waitForTimeout(30000);
+      await page.goto(URL_PORTAL, { waitUntil: 'commit', timeout: 150000 }).catch(() => {});
     }
   }
   paso('sesión iniciada');
@@ -122,12 +122,12 @@ try {
   await elegirOpcion('Activos', 'estado');
   await elegirOpcion('Sucursal como Columna', 'formato');
   // Cambiar un filtro recarga la página del portal: esperar a que termine antes de pulsar Cargar.
-  await page.waitForLoadState('load', { timeout: 90000 }).catch(() => {});
+  await page.waitForLoadState('load', { timeout: 150000 }).catch(() => {});
   await page.waitForTimeout(3000);
   await foto(page, '03-filtros-aplicados');
 
   // 4) Cargar (tabla en pantalla)
-  await page.locator('input[value="Cargar"]:visible, button:visible:has-text("Cargar")').first().click({ timeout: 90000 });
+  await page.locator('input[value="Cargar"]:visible, button:visible:has-text("Cargar")').first().click({ timeout: 150000 });
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForTimeout(3000);
   await foto(page, '04-resultado');
