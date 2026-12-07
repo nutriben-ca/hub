@@ -209,10 +209,10 @@ function live(){
   $('adj').hidden=s.tipo!=='inc';$('scanv').textContent=SCAN?('Adjunto: '+SCAN.name):'';
   if(!s.ini){$('live').innerHTML='';$('env').disabled=true;return}
   const n=dias(s.ini,s.fin,D.me.pais,D.modo),otros=Object.keys(MODOS).filter(m=>m!==D.modo).map(m=>`${dias(s.ini,s.fin,D.me.pais,m)} ${MODOS[m]}`).join(' · ');
-  const en=(D.asuetos||[]).filter(a=>a.pais===D.me.pais&&a.fecha>=s.ini&&a.fecha<=s.fin);
+  const en=D.modo==='cal'?[]:(D.asuetos||[]).filter(a=>a.pais===D.me.pais&&a.fecha>=s.ini&&a.fecha<=s.fin);
   let saldo=D.saldo;if(EDIT&&saldo&&!saldo.sin_ingreso){const o=D.solicitudes.find(x=>x.id===EDIT);if(o&&TIPOS[o.tipo].d)saldo={...saldo,libre:saldo.libre+o.dias}}
   const L=alertas(s,D.me.pais,saldo);
-  $('live').innerHTML=`<div class="count"><span><b>${n}</b> ${MODOS[D.modo]}</span><span class="meta">${en.length?'Asuetos: '+en.map(a=>esc(a.nombre)+' ('+F(P(a.fecha))+')').join(', ')+' · ':''}(${otros}) · ${TIPOS[s.tipo].d?'se descuentan del saldo':'no se descuentan'}</span></div>${W(L)}`;
+  $('live').innerHTML=`<div class="count"><span><b>${n}</b> ${MODOS[D.modo]}</span><span class="meta">${en.length?'Asuetos: '+en.map(a=>esc(a.nombre)+' ('+F(P(a.fecha))+')').join(', ')+' · ':''}${TIPOS[s.tipo].d?'se descuentan del saldo':'no se descuentan'}</span></div>${W(L)}`;
   $('env').disabled=BUSY||L.some(x=>x[0]==='stop');
 }
 function vAprob(){
@@ -248,10 +248,10 @@ function vReglas(){
   <h3>Saldo</h3><p>Treinta días por cada once meses de trabajo continuo, a razón de un día por cada once días de servicio (Código de Trabajo de Panamá, art. 54). El saldo se calcula solo desde la fecha de ingreso, en días enteros.</p>
   <p>Las vacaciones se gozan sin interrupción. Pueden acumularse hasta dos períodos por acuerdo; en ese caso el primer descanso es de al menos 15 días.</p>
   <h3>Conteo de días</h3><p>${gg?`<label for="modo" class="f">Unidad de conteo (solo Gerencia General)</label><select id="modo" style="max-width:420px">${Object.entries(MODOS).map(([k,v])=>`<option value="${k}" ${D.modo===k?'selected':''}>${v[0].toUpperCase()+v.slice(1)}</option>`).join('')}</select>`:`Se cuentan <b>${MODOS[D.modo]}</b>.`}</p>
-  <p class="meta">Calendario sin asuetos: los fines de semana cuentan y los asuetos del país del colaborador no. Una solicitud guarda los días con que se envió.</p>
+  <p class="meta">${D.modo==='cal'?'Se cuentan todos los días del rango, incluidos fines de semana y asuetos: el beneficio son 30 días calendario.':'Calendario sin asuetos: los fines de semana cuentan y los asuetos del país del colaborador no.'} Una solicitud guarda los días con que se envió.</p>
   <h3>Aprobaciones</h3><ul><li>Visitadores: Jefe de Visitadores y luego Gerencia General.</li><li>Controller y Jefe de Visitadores: solo Gerencia General.</li><li>Devolver o rechazar requiere comentario; la solicitud devuelta se corrige y se reenvía.</li></ul>
   <h3>Tipos</h3><ul><li>Vacaciones y permiso personal se descuentan del saldo.</li><li>Permiso con goce e incapacidad no se descuentan. La incapacidad exige el escaneo de la constancia. La ven el colaborador, Gerencia General, Controller y, en el caso de los visitadores, el Jefe de Visitadores.</li></ul>
-  <h3>Asuetos 2027</h3><div class="row2"><div><b>Honduras</b><ul>${lista('Honduras')}</ul></div><div><b>El Salvador</b><ul>${lista('El Salvador')}</ul></div></div></section>`;
+  ${D.modo==='cal'?'':`<h3>Asuetos 2027</h3><div class="row2"><div><b>Honduras</b><ul>${lista('Honduras')}</ul></div><div><b>El Salvador</b><ul>${lista('El Salvador')}</ul></div></div>`}</section>`;
 }
 const FH=d=>new Date(d).toLocaleString('es-HN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Tegucigalpa'});
 const firmaDe=(s,actor,acc)=>[...s.acciones].reverse().find(x=>x.actor===actor&&x.accion===acc);
