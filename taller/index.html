@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lectura de etiquetas</title>
+<style>
+:root{
+  /* Idea: lámina clínica limpia, azul tinta + verde azulado; rojo sólo para alertas. Escenario 16:9 que se escala. */
+  --ink:#14324a; --text:#1e2a32; --muted:#5b6770; --line:#d5dbdf; --bg:#ffffff; --soft:#f2f6f7;
+  --teal:#1f7a7a; --tealsoft:#e3f1f0; --alert:#c8553d; --alertsoft:#fbebe7; --amber:#b7791f; --ambersoft:#fdf3df;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif; --body:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:var(--body)}
+button,input,select{font:inherit}
+.hidden{display:none!important}
+/* ---------- inicio ---------- */
+#home{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;text-align:center}
+#home h1{font-family:var(--display);font-size:clamp(32px,6vw,56px);color:var(--ink);margin:0;text-wrap:balance}
+#home p{color:var(--muted);font-size:20px;margin:0;max-width:640px}
+.choices{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.big{border:2px solid var(--ink);background:var(--ink);color:#fff;border-radius:14px;padding:22px 32px;font-size:22px;font-weight:700;cursor:pointer;min-width:260px}
+.big.alt{background:#fff;color:var(--ink)}
+.big:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+/* ---------- escenario de proyección ---------- */
+#facil{position:fixed;inset:0;background:#0f2536;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#stage{width:1280px;height:720px;background:var(--bg);position:relative;transform-origin:center center;flex:none;overflow:hidden}
+.slide{position:absolute;inset:0;padding:48px 64px 56px;display:none;flex-direction:column}
+.slide.on{display:flex}
+.kicker{font-size:18px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--teal);margin:0 0 6px}
+.slide h2{font-family:var(--display);font-size:42px;line-height:1.1;color:var(--ink);margin:0 0 18px;text-wrap:balance;font-weight:700}
+.foot{position:absolute;left:64px;right:64px;bottom:18px;font-size:16px;color:var(--muted);display:flex;justify-content:space-between;gap:24px}
+.cover{background:var(--ink);color:#fff;justify-content:center}
+.cover h2{color:#fff;font-size:68px}.cover .kicker{color:#9bd8d3}.cover p{font-size:26px;margin:0;color:#cfe3ec;max-width:900px}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;flex:1;margin-bottom:28px}
+.card{background:var(--soft);border-radius:14px;padding:22px 26px}
+.card h3{font-family:var(--display);font-size:28px;margin:0 0 8px;color:var(--ink)}
+.card p{font-size:26px;line-height:1.35;margin:0}
+.card.alert{background:var(--alertsoft)}.card.alert h3{color:var(--alert)}
+.cards.three{grid-template-columns:repeat(3,1fr)}
+.formula{background:var(--tealsoft);border-radius:14px;padding:24px 30px;font-size:30px;font-family:var(--display);color:var(--ink);margin-bottom:20px}
+.steps{display:flex;gap:18px}.steps .card{flex:1}.steps b{font-size:46px;color:var(--teal);font-family:var(--display)}
+table.t{border-collapse:collapse;width:100%;font-size:25px}
+table.t th{background:var(--ink);color:#fff;text-align:center;padding:12px 6px;font-size:17px;line-height:1.15}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t td{padding:12px 6px;text-align:center;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+table.t td:first-child{font-weight:700;color:var(--ink)}
+table.t tr:nth-child(even) td{background:var(--soft)}
+.nd{color:var(--amber);font-style:italic;font-size:15px}
+.hi{color:var(--alert);font-weight:700}
+.tag{display:inline-block;font-size:14px;font-weight:700;border-radius:999px;padding:2px 10px;margin-left:8px;vertical-align:middle}
+.tag.alert{background:var(--alertsoft);color:var(--alert)}.tag.ok{background:var(--tealsoft);color:var(--teal)}.tag.warn{background:var(--ambersoft);color:var(--amber)}
+.chart{flex:1;position:relative;margin-bottom:44px;min-height:0}
+.chart svg{width:100%;height:100%;display:block}
+.chart text{font-family:var(--body);fill:var(--text)}
+.legend{display:flex;gap:22px;font-size:17px;color:var(--muted);margin-bottom:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+.note{font-size:20px;background:var(--ambersoft);border-radius:10px;padding:12px 18px;margin-top:8px}
+/* lectura */
+table.t.cmp td{padding:4px 6px;font-size:20px}.conc.sm{font-size:19px;padding:10px 18px;margin-top:10px}.cmp ~ .lect{margin-top:10px}table.t.cmp th{padding:8px 6px}
+
+table.t.lg td{padding:20px 8px;font-size:26px}
+.warnc{color:#b7791f;font-weight:700}.ing{color:var(--teal);font-style:italic;font-size:14px}
+.conc{margin-top:16px;background:var(--tealsoft);border-radius:12px;padding:16px 22px;font-size:22px;line-height:1.35}.conc b{color:var(--teal);margin-right:6px}
+.cards.ev.dha .card p{font-size:18px}.cards.ev{flex:none;margin-bottom:14px}.cards.ev .card p{font-size:21px}.src{font-size:15px;color:var(--muted);margin-top:10px}
+.lect.three{grid-template-columns:repeat(3,1fr)}.lect.three .card h3{font-size:24px}.lect.three .card p{font-size:20px}
+.lead2{font-size:18px;color:var(--muted);margin:0 0 8px;line-height:1.35}.cards.sugrec{flex:none;margin-bottom:10px;gap:14px}.sugrec .card{padding:10px 14px}.sugrec .card p{font-size:17px;margin:0}.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;flex:1;min-height:0}.split{display:grid;grid-template-columns:420px 1fr;gap:24px;flex:1}.rec .card p{font-size:20px;margin-bottom:10px}
+
+.lect{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:18px}
+.lect .card{padding:12px 18px}.lect .card h3{font-size:22px;margin-bottom:4px}.lect .card p{font-size:21px;line-height:1.3}
+#nav{position:absolute;right:16px;top:12px;display:flex;gap:8px;z-index:5}
+#nav button{background:rgba(20,50,74,.9);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:14px;cursor:pointer;opacity:.0;transition:opacity .2s}
+#facil:hover #nav button,#nav button:focus-visible{opacity:1}
+#progress{position:absolute;left:0;bottom:0;height:5px;background:var(--teal);transition:width .2s}
+.cover #progress{background:#9bd8d3}
+/* ---------- captura ---------- */
+#cap{min-height:100%;background:var(--soft)}
+.capbar{background:var(--ink);color:#fff;padding:14px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.capbar h1{font-family:var(--display);font-size:24px;margin:0;flex:1;min-width:200px}
+.capbar label{font-size:15px;display:flex;gap:8px;align-items:center}
+.capbar input{padding:8px 10px;border-radius:8px;border:0;font-size:17px;width:170px}
+.capbar button{background:transparent;border:1px solid #9bd8d3;color:#fff;border-radius:8px;padding:8px 12px;cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 60px;display:flex;flex-direction:column;gap:18px}
+.panel{background:#fff;border-radius:14px;padding:18px 20px;box-shadow:0 1px 3px rgba(20,50,74,.12)}
+.panel h2{font-family:var(--display);font-size:22px;margin:0 0 12px;color:var(--ink)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.f label{display:block;font-size:15px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.f input,.f select{width:100%;padding:12px;font-size:20px;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--text)}
+.f input:focus{border-color:var(--teal)}
+.f small{color:var(--muted);font-size:13px}
+.basis{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+.basis label{display:flex;align-items:center;gap:8px;border:2px solid var(--line);border-radius:999px;padding:8px 14px;font-size:16px;cursor:pointer;background:#fff}
+.basis input{accent-color:var(--teal);width:18px;height:18px}
+.live{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi{background:var(--tealsoft);border-radius:12px;padding:12px 14px}
+.kpi span{display:block;font-size:14px;color:var(--muted)}.kpi b{font-size:28px;font-family:var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.kpi.alert{background:var(--alertsoft)}.kpi.alert b{color:var(--alert)}
+.flags{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;min-height:30px}
+.btn{background:var(--teal);color:#fff;border:0;border-radius:10px;padding:14px 22px;font-size:19px;font-weight:700;cursor:pointer}
+.btn.sec{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.btn.sm{padding:8px 12px;font-size:15px}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:16px}
+.tscroll{overflow-x:auto}
+.cap table{border-collapse:collapse;width:100%;font-size:16px;min-width:880px}
+.cap th{background:var(--ink);color:#fff;padding:8px;font-size:14px;text-align:center}
+.cap td{padding:8px;border-bottom:1px solid var(--line);text-align:center;font-variant-numeric:tabular-nums}
+.cap td:first-child{text-align:left;font-weight:700;color:var(--ink)}
+.ref{color:var(--muted);font-size:13px;display:block}
+.empty{color:var(--muted);font-size:17px;padding:10px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;font-size:16px;z-index:20}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section id="home">
+  <h1>Lectura crítica de etiquetas</h1>
+  <p>Taller de fórmulas infantiles. Cada grupo captura la etiqueta de su lata; el facilitador proyecta el resumen para concluir.</p>
+  <div class="choices">
+    <button class="big" id="goCap">Hoja de captura (grupos)</button>
+    <button class="big alt" id="goFac">Proyección (facilitador)</button>
+  </div>
+</section>
+
+<!-- ============ PROYECCIÓN ============ -->
+<section id="facil" class="hidden" aria-label="Proyección">
+  <div id="stage"></div>
+</section>
+
+<!-- ============ CAPTURA ============ -->
+<section id="cap" class="cap hidden">
+  <div class="capbar">
+    <h1>Hoja de captura de etiquetas</h1>
+    <label>Grupo <input id="grp" type="text" placeholder="Ej. Grupo 3" autocomplete="off"></label>
+    <button id="capHome">Inicio</button>
+  </div>
+  <div class="wrap">
+    <div class="panel">
+      <h2>1. Producto y base de la etiqueta</h2>
+      <div class="row">
+        <div class="f"><label for="prod">Producto de su lata</label><select id="prod"></select></div>
+        <div class="f hidden" id="otroBox"><label for="otro">Nombre del producto</label><input id="otro" type="text" autocomplete="off"></div>
+      </div>
+      <p class="empty" style="margin:10px 0 4px">La tabla de la etiqueta, ¿por cuánto está expresada?</p>
+      <div class="basis" role="radiogroup" aria-label="Base de la etiqueta">
+        <label><input type="radio" name="basis" value="g" checked> Por 100 g de polvo</label>
+        <label><input type="radio" name="basis" value="ml"> Por 100 mL preparado</label>
+        <label><input type="radio" name="basis" value="kcal"> Por 100 kcal</label>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>2. Cifras de la etiqueta</h2>
+      <div class="row" id="fields"></div>
+      <p class="empty" style="margin:10px 0 0">Si la etiqueta no informa un dato, déjelo vacío: eso también es un hallazgo.</p>
+    </div>
+    <div class="panel">
+      <h2>3. Resultado por 100 kcal</h2>
+      <div class="live" id="live"></div>
+      <div class="flags" id="flags"></div>
+      <div class="actions"><button class="btn" id="save">Guardar en la tabla del grupo</button><button class="btn sec" id="clear">Limpiar</button></div>
+    </div>
+    <div class="panel">
+      <h2>Tabla del grupo</h2>
+      <div class="tscroll" id="tbl"></div>
+      <div class="actions">
+        <button class="btn sec sm" id="copy">Copiar tabla</button>
+        <button class="btn sec sm" id="wipe">Borrar todo</button>
+        <button class="btn sec sm" id="unlock">Ver referencia (facilitador)</button>
+        <span id="pinrow" class="hidden"><input id="pin" type="password" placeholder="Código" autocomplete="off" style="padding:8px;border:2px solid var(--line);border-radius:8px;font-size:16px;width:120px"> <button class="btn sm" id="pinok">Ver</button></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+const DATA = [{"name": "Enfamil Premium Promental 1", "grupo": "e1", "kcal": 506, "raw": {"prot": 9.6, "grasa": 26.0, "cho": 61.5, "azuc": null, "lact": null, "ara": 126, "dha": 86, "fe": 6.0, "tcm": null}, "k": {"prot": 1.8972332015810276, "grasa": 5.138339920948616, "cho": 12.154150197628459, "azuc": null, "lact": null, "ara": 24.90118577075099, "dha": 16.99604743083004, "fe": 1.1857707509881423, "tcm": null, "azuc_nolact": null}, "pre": "2'-FL 75 mg, GOS+PDX 3 g", "nota": "", "ingr": {}, "sug": null, "short": "Enfamil 1"}, {"name": "Similac 1", "grupo": "e1", "kcal": 516, "raw": {"prot": 10.6, "grasa": 28.12, "cho": 56.18, "azuc": null, "lact": null, "ara": 112, "dha": 54, "fe": 5.4, "tcm": null}, "k": {"prot": 2.054263565891473, "grasa": 5.449612403100776, "cho": 10.887596899224807, "azuc": null, "lact": null, "ara": 21.70542635658915, "dha": 10.465116279069768, "fe": 1.0465116279069768, "tcm": null, "azuc_nolact": null}, "pre": "5 HMO 1980 mg", "nota": "", "ingr": {}, "sug": null, "short": "Similac 1"}, {"name": "Gain 1", "grupo": "e1", "kcal": 513, "raw": {"prot": 10.6, "grasa": 28.2, "cho": 52.8, "azuc": null, "lact": null, "ara": 107, "dha": 54, "fe": 5.4, "tcm": null}, "k": {"prot": 2.066276803118908, "grasa": 5.497076023391813, "cho": 10.292397660818713, "azuc": null, "lact": null, "ara": 20.857699805068226, "dha": 10.526315789473683, "fe": 1.0526315789473684, "tcm": null, "azuc_nolact": null}, "pre": "GOS 3.2 g", "nota": "", "ingr": {}, "sug": null, "short": "Gain 1"}, {"name": "Similac 2", "grupo": "e2", "kcal": 491, "raw": {"prot": 15.4, "grasa": 23.8, "cho": 54.6, "azuc": null, "lact": null, "ara": 68, "dha": 34, "fe": 6.8, "tcm": null}, "k": {"prot": 3.136456211812628, "grasa": 4.84725050916497, "cho": 11.120162932790224, "azuc": null, "lact": null, "ara": 13.849287169042771, "dha": 6.924643584521386, "fe": 1.384928716904277, "tcm": null, "azuc_nolact": null}, "pre": "5 HMO 1645 mg", "nota": "", "ingr": {}, "sug": null, "short": "Similac 2"}, {"name": "Gain 2", "grupo": "e2", "kcal": 486, "raw": {"prot": 15.4, "grasa": 23.8, "cho": 51.5, "azuc": null, "lact": null, "ara": 68, "dha": 34, "fe": 6.8, "tcm": null}, "k": {"prot": 3.168724279835391, "grasa": 4.897119341563786, "cho": 10.596707818930042, "azuc": null, "lact": null, "ara": 13.991769547325104, "dha": 6.995884773662552, "fe": 1.3991769547325104, "tcm": null, "azuc_nolact": null}, "pre": "GOS 2.6 g", "nota": "", "ingr": {}, "sug": null, "short": "Gain 2"}, {"name": "Enfagrow Premium Promental 3", "grupo": "e3", "kcal": 439, "raw": {"prot": 12, "grasa": 15, "cho": 64, "azuc": 33, "lact": 31, "ara": null, "dha": 63, "fe": 6.4, "tcm": null}, "k": {"prot": 2.733485193621868, "grasa": 3.4168564920273345, "cho": 14.578587699316628, "azuc": 7.517084282460137, "lact": 7.061503416856492, "ara": null, "dha": 14.350797266514807, "fe": 1.457858769931663, "tcm": null, "azuc_nolact": 0.45558086560364464}, "pre": "—", "nota": "Sacarosa 0, fructosa 0", "ingr": {}, "sug": 1.8, "short": "Enfagrow 3"}, {"name": "Enfagrow Confort Pro 2", "grupo": "conf", "kcal": 67, "raw": {"prot": 1.74, "grasa": 3.5, "cho": 7.1, "azuc": 2.1, "lact": 1.43, "ara": null, "dha": 9.8, "fe": 1.01, "tcm": null}, "k": {"prot": 2.5970149253731343, "grasa": 5.223880597014926, "cho": 10.597014925373134, "azuc": 3.1343283582089554, "lact": 2.1343283582089554, "ara": null, "dha": 14.626865671641793, "fe": 1.5074626865671643, "tcm": null, "azuc_nolact": 1.0000000000000002}, "pre": "GOS 0.15 g + PDX 0.15 g", "nota": "Datos por 100 mL (67 kcal)", "ingr": {}, "sug": 4.0, "short": "Enfagrow Confort Pro 2"}, {"name": "NAN Optipro 3", "grupo": "e3", "kcal": 467, "raw": {"prot": 10.9, "grasa": 18.5, "cho": 62.41, "azuc": 47.79, "lact": 45.08, "ara": null, "dha": 60, "fe": 6.95, "tcm": null}, "k": {"prot": 2.334047109207709, "grasa": 3.961456102783726, "cho": 13.364025695931478, "azuc": 10.233404710920771, "lact": 9.653104925053533, "ara": null, "dha": 12.847965738758031, "fe": 1.4882226980728053, "tcm": null, "azuc_nolact": 0.5802997858672378}, "pre": "5 HMO ~60 mg/100 kcal", "nota": "Valores por 100 g: azúcares 47.79, lactosa 45.08", "ingr": {}, "sug": 2.3, "short": "NAN Optipro 3"}, {"name": "NAN Supreme 3", "grupo": "e3", "kcal": 500, "raw": {"prot": 15.5, "grasa": 24.0, "cho": 56.0, "azuc": 37.3, "lact": 36.0, "ara": null, "dha": 62, "fe": 6.9, "tcm": null}, "k": {"prot": 3.1, "grasa": 4.800000000000001, "cho": 11.200000000000001, "azuc": 7.46, "lact": 7.2, "ara": null, "dha": 12.4, "fe": 1.3800000000000001, "tcm": null, "azuc_nolact": 0.25999999999999945}, "pre": "5 HMO ~67 mg/100 kcal", "nota": "Hierro tomado del panel Colombia: 0.93 mg/100 mL (67 kcal). Azúcares añadidos 0 g (panel Colombia)", "ingr": {}, "sug": 1.0, "short": "NAN Supreme 3"}, {"name": "Nestogeno 3", "grupo": "e3", "kcal": 446, "raw": {"prot": 10.9, "grasa": 18.0, "cho": 60.2, "azuc": 45.29, "lact": null, "ara": null, "dha": 35, "fe": 6.5, "tcm": null}, "k": {"prot": 2.4439461883408073, "grasa": 4.0358744394618835, "cho": 13.497757847533633, "azuc": 10.154708520179373, "lact": null, "ara": null, "dha": 7.8475336322869955, "fe": 1.4573991031390134, "tcm": null, "azuc_nolact": null}, "pre": "GOS+FOS", "nota": "La etiqueta trae lactosa 5.4 g/100 g y 10.14 g/100 kcal (incoherentes entre sí). Verificar en lata", "ingr": {}, "sug": null, "short": "Nestogeno 3"}, {"name": "Nutramigen 1 (eHF, sin lactosa)", "grupo": "hid", "kcal": 505, "raw": {"prot": 14, "grasa": 26.75, "cho": 52, "azuc": null, "lact": 0, "ara": 125, "dha": 85, "fe": 9, "tcm": null}, "k": {"prot": 2.7722772277227725, "grasa": 5.297029702970297, "cho": 10.297029702970297, "azuc": null, "lact": 0.0, "ara": 24.752475247524753, "dha": 16.831683168316832, "fe": 1.7821782178217822, "tcm": null, "azuc_nolact": null}, "pre": "LGG (probiótico)", "nota": "Dato directo por 100 kcal en etiqueta", "ingr": {}, "sug": null, "short": "Nutramigen 1"}, {"name": "Pepti Jr (hidrolizada)", "grupo": "hid", "kcal": 515, "raw": {"prot": 14, "grasa": 27, "cho": 53, "azuc": 8.2, "lact": 0.5, "ara": 52, "dha": 52, "fe": 6.0, "tcm": 13}, "k": {"prot": 2.7184466019417477, "grasa": 5.242718446601942, "cho": 10.291262135922329, "azuc": 1.5922330097087376, "lact": 0.0970873786407767, "ara": 10.097087378640776, "dha": 10.097087378640776, "fe": 1.1650485436893203, "tcm": 2.524271844660194, "azuc_nolact": 1.495145631067961}, "pre": "—", "nota": "TCM 13 g/100 g declarado", "ingr": {}, "sug": 6.0, "short": "Pepti Jr"}, {"name": "Alfare (hidrolizada)", "grupo": "hid", "kcal": 500.7, "raw": {"prot": 14, "grasa": 25.1, "cho": 54.7, "azuc": 2.3, "lact": 0.1, "ara": 80, "dha": 80, "fe": 8.0, "tcm": null}, "k": {"prot": 2.7960854803275415, "grasa": 5.012981825444378, "cho": 10.92470541242261, "azuc": 0.4593569003395246, "lact": 0.019972039145196727, "ara": 15.977631316157378, "dha": 15.977631316157378, "fe": 1.597763131615738, "tcm": null, "azuc_nolact": 0.43938486119432785}, "pre": "2'-FL 649.6 mg + LNnT 325.2 mg", "nota": "", "ingr": {}, "sug": 1.8, "short": "Alfare"}, {"name": "Similac Rice (arroz eHF)", "grupo": "arr", "kcal": 502, "raw": {"prot": 15.12, "grasa": 25.5, "cho": 54.48, "azuc": 10.0, "lact": 0, "ara": 130, "dha": 120, "fe": 6.0, "tcm": null}, "k": {"prot": 3.0119521912350593, "grasa": 5.079681274900398, "cho": 10.852589641434262, "azuc": 1.9920318725099602, "lact": 0.0, "ara": 25.89641434262948, "dha": 23.904382470119522, "fe": 1.195219123505976, "tcm": null, "azuc_nolact": 1.9920318725099602}, "pre": "2'-FL 0.15 g", "nota": "Azúcares 10 g sin lactosa: declarados como 'azúcares', no como añadidos", "ingr": {}, "sug": 8.0, "short": "Similac Rice"}, {"name": "Similac sin lactosa", "grupo": "sl", "kcal": 518, "raw": {"prot": 11.01, "grasa": 27.7, "cho": 56.19, "azuc": null, "lact": 0, "ara": 106, "dha": 53, "fe": 7.07, "tcm": null}, "k": {"prot": 2.1254826254826256, "grasa": 5.347490347490347, "cho": 10.847490347490346, "azuc": null, "lact": 0.0, "ara": 20.463320463320464, "dha": 10.231660231660232, "fe": 1.364864864864865, "tcm": null, "azuc_nolact": null}, "pre": "—", "nota": "", "ingr": {}, "sug": null, "short": "Similac sin lactosa"}, {"name": "Isomil 1 (soya)", "grupo": "soy", "kcal": 511, "raw": {"prot": 12.8, "grasa": 27.4, "cho": 52.4, "azuc": null, "lact": null, "ara": 100, "dha": 50, "fe": 7.8, "tcm": null}, "k": {"prot": 2.5048923679060664, "grasa": 5.362035225048923, "cho": 10.25440313111546, "azuc": null, "lact": null, "ara": 19.569471624266143, "dha": 9.784735812133071, "fe": 1.5264187866927592, "tcm": null, "azuc_nolact": null}, "pre": "FOS 1.6 g", "nota": "", "ingr": {}, "sug": null, "short": "Isomil 1"}, {"name": "Enfamil Confort Pro 1", "grupo": "conf", "kcal": 514, "raw": {"prot": 11.8, "grasa": 27, "cho": 56, "azuc": null, "lact": null, "ara": 129, "dha": 87, "fe": 5.1, "tcm": null}, "k": {"prot": 2.295719844357977, "grasa": 5.252918287937743, "cho": 10.894941634241246, "azuc": null, "lact": null, "ara": 25.09727626459144, "dha": 16.926070038910506, "fe": 0.9922178988326847, "tcm": null, "azuc_nolact": null}, "pre": "2'-FL 76 mg", "nota": "Parcialmente hidrolizada; baja en lactosa", "ingr": {}, "sug": null, "short": "Enfamil Confort Pro 1"}, {"name": "Similac Confort 1", "grupo": "conf", "kcal": 510, "raw": {"prot": 11.74, "grasa": 27.54, "cho": 54.67, "azuc": 14.15, "lact": 0.68, "ara": 105, "dha": 53, "fe": 6.25, "tcm": null}, "k": {"prot": 2.3019607843137253, "grasa": 5.3999999999999995, "cho": 10.719607843137256, "azuc": 2.7745098039215685, "lact": 0.13333333333333333, "ara": 20.58823529411765, "dha": 10.392156862745098, "fe": 1.2254901960784315, "tcm": null, "azuc_nolact": 2.6411764705882352}, "pre": "5 HMO 1.88 g", "nota": "14.15 g declarados como azúcares AÑADIDOS", "ingr": {}, "sug": 11.1, "short": "Similac Confort 1"}, {"name": "Omneo Confort", "grupo": "conf", "kcal": 473, "raw": {"prot": 11, "grasa": 25, "cho": 52, "azuc": 24, "lact": 20, "ara": 82, "dha": 47, "fe": 4.0, "tcm": null}, "k": {"prot": 2.3255813953488373, "grasa": 5.2854122621564485, "cho": 10.993657505285412, "azuc": 5.073995771670191, "lact": 4.2283298097251585, "ara": 17.33615221987315, "dha": 9.936575052854122, "fe": 0.8456659619450317, "tcm": null, "azuc_nolact": 0.8456659619450317}, "pre": "GOS/FOS 5.8 g", "nota": "Almidón 11 g, polisacáridos 28 g", "ingr": {}, "sug": 3.4, "short": "Omneo Confort"}, {"name": "Neosure (prematuros)", "grupo": "bp", "kcal": 513, "raw": {"prot": 13.3, "grasa": 28.2, "cho": 52.8, "azuc": 26.58, "lact": 23.0, "ara": 107, "dha": 40, "fe": 9.2, "tcm": null}, "k": {"prot": 2.5925925925925926, "grasa": 5.497076023391813, "cho": 10.292397660818713, "azuc": 5.181286549707602, "lact": 4.483430799220272, "ara": 20.857699805068226, "dha": 7.797270955165692, "fe": 1.7933723196881088, "tcm": null, "azuc_nolact": 0.6978557504873291}, "pre": "2'-FL 138 mg", "nota": "", "ingr": {}, "sug": 2.8, "short": "Neosure"}, {"name": "Nutribén Natal", "grupo": "e1", "kcal": 495, "raw": {"prot": 9.6, "grasa": 24.6, "cho": 58.6, "azuc": 58.3, "lact": 58.3, "ara": 113, "dha": 106, "fe": 5.1, "tcm": null}, "k": {"prot": 1.9393939393939392, "grasa": 4.96969696969697, "cho": 11.83838383838384, "azuc": 11.777777777777777, "lact": 11.777777777777777, "ara": 22.828282828282827, "dha": 21.414141414141415, "fe": 1.0303030303030303, "tcm": null, "azuc_nolact": 0.0}, "pre": "2'-FL 0.47 g", "nota": "Ficha vigente Alter FLT1190#1V5 (PRO ALFA, 800 g), 30/08/2023", "ingr": {}, "sug": 0.0, "short": "Nutribén Natal"}, {"name": "Nutribén Continuación", "grupo": "e2", "kcal": 496, "raw": {"prot": 9.4, "grasa": 24.2, "cho": 59.9, "azuc": 43.4, "lact": 41.8, "ara": 107, "dha": 104, "fe": 7.5, "tcm": null}, "k": {"prot": 1.8951612903225805, "grasa": 4.879032258064516, "cho": 12.076612903225806, "azuc": 8.75, "lact": 8.427419354838708, "ara": 21.57258064516129, "dha": 20.96774193548387, "fe": 1.5120967741935483, "tcm": null, "azuc_nolact": 0.3225806451612906}, "pre": "2'-FL 0.47 g", "nota": "Ficha vigente Alter FLT1191#1V3 (PRO ALFA, 800 g), 29/03/2023; incluye maltodextrina", "ingr": {}, "sug": 1.3, "short": "Nutribén Continuación"}, {"name": "Nutribén Crecimiento", "grupo": "e3", "kcal": 418, "raw": {"prot": 12.6, "grasa": 9.3, "cho": 71.0, "azuc": 70.6, "lact": 70.6, "ara": null, "dha": 78, "fe": 7.0, "tcm": null}, "k": {"prot": 3.014354066985646, "grasa": 2.22488038277512, "cho": 16.985645933014354, "azuc": 16.889952153110045, "lact": 16.889952153110045, "ara": null, "dha": 18.660287081339714, "fe": 1.674641148325359, "tcm": null, "azuc_nolact": 0.0}, "pre": "2'-FL 0.14 g + BPL1", "nota": "Ficha Alter FLT1198#1, 26/09/2024; sin ARA declarado", "ingr": {}, "sug": 0.0, "short": "Nutribén Crecimiento"}, {"name": "Nutribén Confort", "grupo": "conf", "kcal": 489, "raw": {"prot": 10.7, "grasa": 24.4, "cho": 55.9, "azuc": 30.9, "lact": 28.4, "ara": 121, "dha": 121, "fe": 6.3, "tcm": 3.5}, "k": {"prot": 2.1881390593047034, "grasa": 4.989775051124744, "cho": 11.431492842535787, "azuc": 6.319018404907975, "lact": 5.807770961145194, "ara": 24.744376278118608, "dha": 24.744376278118608, "fe": 1.2883435582822085, "tcm": 0.7157464212678937, "azuc_nolact": 0.5112474437627812}, "pre": "GOS 2.9 g", "nota": "Ficha Alter FLT1194#1, 28/04/2023; maltodextrina 27.6 g", "ingr": {}, "sug": 2.0, "short": "Nutribén Confort"}, {"name": "Nutribén Hidrolizada 1", "grupo": "hid", "kcal": 510, "raw": {"prot": 12.3, "grasa": 28.3, "cho": 51.4, "azuc": 4.6, "lact": 0, "ara": null, "dha": 123, "fe": 5.9, "tcm": 6.4}, "k": {"prot": 2.4117647058823533, "grasa": 5.549019607843137, "cho": 10.07843137254902, "azuc": 0.9019607843137254, "lact": 0.0, "ara": null, "dha": 24.11764705882353, "fe": 1.1568627450980393, "tcm": 1.2549019607843137, "azuc_nolact": 0.9019607843137254}, "pre": "2'-FL 0.15 g", "nota": "Ficha Alter FLT1201#1, 14/01/2025; 100% caseína hidrolizada; sin ARA declarado", "ingr": {}, "sug": 3.6, "short": "Nutribén Hidrolizada 1"}, {"name": "Nutribén Hidrolizada 2", "grupo": "hid", "kcal": 494, "raw": {"prot": 11.7, "grasa": 25.3, "cho": 53.5, "azuc": 4.8, "lact": 0, "ara": null, "dha": 119, "fe": 9.0, "tcm": 5.1}, "k": {"prot": 2.3684210526315788, "grasa": 5.1214574898785425, "cho": 10.82995951417004, "azuc": 0.97165991902834, "lact": 0.0, "ara": null, "dha": 24.089068825910932, "fe": 1.8218623481781375, "tcm": 1.0323886639676112, "azuc_nolact": 0.97165991902834}, "pre": "", "nota": "Vademécum Nutribén", "ingr": {}, "sug": 3.9, "short": "Nutribén Hidrolizada 2"}, {"name": "Nutribén Sin Lactosa", "grupo": "sl", "kcal": 502, "raw": {"prot": 12.3, "grasa": 26.5, "cho": 53.6, "azuc": 4.8, "lact": 0, "ara": 124, "dha": 124, "fe": 5.8, "tcm": null}, "k": {"prot": 2.450199203187251, "grasa": 5.278884462151394, "cho": 10.677290836653386, "azuc": 0.9561752988047808, "lact": 0.0, "ara": 24.701195219123505, "dha": 24.701195219123505, "fe": 1.1553784860557768, "tcm": null, "azuc_nolact": 0.9561752988047808}, "pre": "", "nota": "Ficha Alter FLT1203#1, 25/02/2025", "ingr": {}, "sug": 3.8, "short": "Nutribén Sin Lactosa"}, {"name": "Nutribén Bajo Peso", "grupo": "bp", "kcal": 487, "raw": {"prot": 15.6, "grasa": 22.9, "cho": 54.7, "azuc": 44.3, "lact": 44.1, "ara": 105, "dha": 105, "fe": 9.3, "tcm": 4.4}, "k": {"prot": 3.2032854209445585, "grasa": 4.702258726899384, "cho": 11.232032854209447, "azuc": 9.096509240246405, "lact": 9.055441478439425, "ara": 21.560574948665298, "dha": 21.560574948665298, "fe": 1.9096509240246407, "tcm": 0.9034907597535935, "azuc_nolact": 0.04106776180698064}, "pre": "", "nota": "Ficha Alter FLT1149#1, 25/02/2025", "ingr": {}, "sug": 0.2, "short": "Nutribén Bajo Peso"}, {"name": "Nutribén Soja", "grupo": "soy", "kcal": 513, "raw": {"prot": 12.9, "grasa": 27.0, "cho": 54.7, "azuc": 4.9, "lact": 0, "ara": null, "dha": 129, "fe": 6.0, "tcm": null}, "k": {"prot": 2.5146198830409356, "grasa": 5.263157894736842, "cho": 10.662768031189083, "azuc": 0.9551656920077973, "lact": 0.0, "ara": null, "dha": 25.146198830409354, "fe": 1.1695906432748537, "tcm": null, "azuc_nolact": 0.9551656920077973}, "pre": "", "nota": "Ficha Alter FLT1171#1, 04/12/2019 (la más antigua); sin ARA declarado", "ingr": {}, "sug": 3.8, "short": "Nutribén Soja"}, {"name": "Nutribén Arroz Hidrolizado", "grupo": "arr", "kcal": 522, "raw": {"prot": 12.4, "grasa": 28.1, "cho": 53.4, "azuc": 3.7, "lact": 0, "ara": null, "dha": 122, "fe": 6.0, "tcm": 6.4}, "k": {"prot": 2.375478927203065, "grasa": 5.383141762452108, "cho": 10.229885057471265, "azuc": 0.7088122605363986, "lact": 0.0, "ara": null, "dha": 23.371647509578544, "fe": 1.1494252873563218, "tcm": 1.2260536398467434, "azuc_nolact": 0.7088122605363986}, "pre": "FOS 3.0 g", "nota": "Ficha Alter FLT1185#2, 28/07/2025; sin ARA declarado", "ingr": {}, "sug": 2.8, "short": "Nutribén Arroz Hidrolizado"}];
+const $ = s => document.querySelector(s);
+const fmt = (v,d=1)=> (v===null||v===undefined||v==="")?null:Number(v).toFixed(d);
+const GN = {e1:"Etapa 1 (0-6 m)",e2:"Etapa 2 (6-12 m)",e3:"Etapa 3 (1 año +)",conf:"Confort",hid:"Hidrolizadas",sl:"Sin lactosa",soy:"Soya",arr:"Arroz hidrolizado",bp:"Bajo peso"};
+
+/* ---------------- navegación ---------------- */
+function show(view){
+  ["home","facil","cap"].forEach(id=>$("#"+id).classList.toggle("hidden", id!==view));
+  try{ history.replaceState(null,"", view==="home"?"#":"#"+(view==="facil"?"facilitador":"captura")); }catch(e){}
+  if(view==="facil"){ buildStage(); fit(); }
+}
+$("#goCap").onclick=()=>show("cap"); $("#goFac").onclick=()=>show("facil"); $("#capHome").onclick=()=>show("home");
+function route(){ const h=location.hash; show(h==="#facilitador"?"facil":h==="#captura"?"cap":"home"); }
+window.addEventListener("hashchange",route);
+
+/* ---------------- proyección ---------------- */
+let slides=[], cur=0, built=false;
+const esc = s => String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function cell(v,d,hi){ const f=fmt(v,d); return f===null?'<span class="nd">no declarado</span>':(hi?`<span class="hi">${f}</span>`:f); }
+function tableSlide(kicker,title,names,cols,foot){
+  const rs = names.map(n=>DATA.find(r=>r.name===n));
+  const head = '<tr><th>Producto</th>'+cols.map(c=>`<th>${c[0]}</th>`).join("")+'</tr>';
+  const body = rs.map(r=>'<tr><td>'+esc(r.short)+'</td>'+cols.map(c=>{
+     if(c[1]==="seg") return `<td style="font-size:17px">${GN[r.grupo]}</td>`;
+     if(c[1]==="pre") return `<td style="font-size:17px">${esc(r.pre||"—")}</td>`;
+     const v=r.k[c[1]]; return `<td>${cell(v,c[2],c[1]==="prot"&&v>3)}</td>`;}).join("")+'</tr>').join("");
+  return `<p class="kicker">${kicker}</p><h2>${title}</h2><table class="t">${head}${body}</table><div class="foot"><span>${foot}</span></div>`;
+}
+const BASE="Cifras por 100 kcal calculadas desde la etiqueta. En rojo: proteína > 3.0 g/100 kcal. “No declarado”: la etiqueta no lo informa.";
+function barChart(items, opt){
+  // items: [{label,v,color,v2?}]; barras horizontales
+  const W=opt.W||1150,rowH=opt.rowH,TOP=opt.line?26:4,H=items.length*rowH+30+TOP,L=opt.L||250,R=90,max=opt.max;
+  const sx=v=>L+(W-L-R)*v/max;
+  let s=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(opt.aria)}">`;
+  (opt.ticks||[]).forEach(t=>{ s+=`<line x1="${sx(t)}" x2="${sx(t)}" y1="${TOP}" y2="${H-24}" stroke="#d5dbdf"/><text x="${sx(t)}" y="${H-6}" font-size="16" text-anchor="middle" fill="#5b6770">${t}</text>`; });
+  if(opt.band){ s+=`<rect x="${sx(opt.band[0])}" y="${TOP}" width="${sx(opt.band[1])-sx(opt.band[0])}" height="${H-24-TOP}" fill="#e3f1f0" opacity=".7"/>`; }
+  if(opt.line){ s+=`<line x1="${sx(opt.line)}" x2="${sx(opt.line)}" y1="${TOP-4}" y2="${H-24}" stroke="#c8553d" stroke-width="3" stroke-dasharray="7 5"/><text x="${sx(opt.line)}" y="16" text-anchor="middle" font-size="17" font-weight="700" fill="#c8553d">${opt.lineLabel}</text>`; }
+  items.forEach((it,i)=>{
+    const y=TOP+i*rowH+rowH*0.18, bh=rowH*0.64;
+    s+=`<text x="${L-12}" y="${y+bh*0.72}" font-size="${opt.fs||19}" text-anchor="end" font-weight="${it.bold?700:400}">${esc(it.label)}</text>`;
+    if(it.v===null||it.v===undefined){ s+=`<text x="${L+6}" y="${y+bh*0.72}" font-size="16" font-style="italic" fill="#b7791f">no declarado</text>`; }
+    else{
+      s+=`<rect x="${L}" y="${y}" width="${Math.max(2,sx(it.v)-L)}" height="${bh}" rx="4" fill="${it.color}"/>`;
+      s+=`<text x="${sx(it.v)+8}" y="${y+bh*0.72}" font-size="${opt.fs||19}" font-weight="700" fill="${it.hi?'#c8553d':'#1e2a32'}">${Number(it.v).toFixed(opt.dec??1)}</text>`;
+    }
+  });
+  return s+"</svg>";
+}
+const COL={e1:"#1f7a7a",e2:"#14324a",e3:"#6b8fa3",conf:"#9bb7a0",hid:"#c8a24a",sl:"#b9795f",soy:"#7a6aa8",arr:"#5aa0c8",bp:"#8a8f94"};
+function protSlide(kicker,title,groups,foot){
+  const items=[]; groups.forEach(g=>DATA.filter(r=>r.grupo===g).sort((a,b)=>b.k.prot-a.k.prot).forEach(r=>items.push({label:r.short,v:r.k.prot,color:COL[g],hi:r.k.prot>3,bold:r.name.startsWith("Nutribén")})));
+  const leg=groups.map(g=>`<span><i style="background:${COL[g]}"></i>${GN[g]}</span>`).join("");
+  return `<p class="kicker">${kicker}</p><h2>${title}</h2><div class="legend">${leg}</div><div class="chart">${barChart(items,{max:3.6,rowH:Math.min(40,Math.floor(470/items.length)),ticks:[0,1,2,3],line:3.0,lineLabel:"3.0 g/100 kcal",band:[1.8,3.0],dec:2,aria:title})}</div><div class="foot"><span>${foot}</span></div>`;
+}
+function buildStage(){
+  if(built) return; built=true;
+  const L=[];
+  L.push(`<div class="cover"><p class="kicker">Taller de fórmulas infantiles</p><h2>Lectura crítica de etiquetas</h2><p>Qué dicen las latas cuando se comparan por 100 kcal: proteína, azúcares, TCM, DHA y ARA.</p></div>`);
+  L.push(`<p class="kicker">Método</p><h2>Para comparar, todo se lleva a 100 kcal</h2>
+    <div class="formula">valor por 100 kcal = valor de la etiqueta ÷ kcal de esa misma base × 100</div>
+    <div class="steps"><div class="card"><b>1</b><p>Identifique la base de la tabla: por 100 g de polvo, por 100 mL o por 100 kcal.</p></div>
+    <div class="card"><b>2</b><p>Anote las kcal de esa base y la cifra del nutriente.</p></div>
+    <div class="card"><b>3</b><p>Divida y multiplique por 100. Así una lata de 15 g de proteína por 100 g se compara con una de 11 g.</p></div></div>
+    <div class="foot"><span>Ejemplo: 15.4 g de proteína ÷ 491 kcal × 100 = 3.14 g/100 kcal</span></div>`);
+  const N22=DATA.length;
+  const LIM={e1:3.0,e2:3.0,e3:null,conf:3.0,sl:3.0,hid:3.0,soy:3.0,arr:3.0,bp:null};
+  const r2=v=>Math.round(v*100)/100;
+  const overL=DATA.filter(r=>LIM[r.grupo]!==null&&r2(r.k.prot)>LIM[r.grupo]);
+  const sub=(arr)=>arr.map(r=>r.short).join(", ");
+  // --- Proteína: límites Codex
+  L.push(`<p class="kicker">Proteína · Referencia Codex</p><h2>Codex: la proteína de inicio y de continuación no pasa de 3.0 g/100 kcal</h2>
+   <table class="t lg"><tr><th>Producto (norma Codex)</th><th>Mínimo</th><th>Máximo</th></tr>
+   <tr><td>Fórmula de inicio (CXS 72)</td><td>1.8</td><td><b>3.0</b></td></tr>
+   <tr><td>Continuación, 6 a 12 meses (CXS 156, sección A)</td><td>1.8</td><td><b>3.0</b></td></tr>
+   <tr><td>Producto para 12 a 36 meses (CXS 156, sección B)</td><td>1.8</td><td>sin máximo</td></tr></table>
+   <div class="lect three"><div class="card${overL.length?" alert":""}"><h3>${overL.length} de ${N22} superan el máximo Codex</h3><p>${sub(overL)}.</p></div>
+   <div class="card"><h3>Etapa 3: sin máximo</h3><p>NAN Supreme 3 (3.10) y Nutribén Crecimiento (3.01) cumplen Codex; ESPGHAN sugiere acercarlas a la composición de continuación.</p></div>
+   <div class="card"><h3>Nutribén Natal: 1.94</h3><p>Con Enfamil 1 (1.90), las más bajas de la etapa 1 en las latas del taller.</p></div></div>
+   <div class="foot"><span>Codex CXS 72-1981 y CXS 156-1987 (revisión 2023), g de proteína por 100 kcal. Soya: mínimo 2.25. Hidrolizada bajo 2.25: evaluación clínica. Confirmar la norma de Honduras.</span></div>`);
+  // --- Proteína: consecuencias
+  L.push(`<p class="kicker">Proteína · Evidencia</p><h2>Qué le pasa al niño cuando la fórmula trae más proteína</h2>
+   <div class="cards three ev"><div class="card"><h3>Corto plazo · 0 a 12 meses</h3><p>Más proteína se asocia con mayor crecimiento en los primeros meses (metaanálisis de 20 ensayos). Mecanismo propuesto: más insulina e IGF-1.</p><div class="src">Ren 2022; Putet 2016 (EPOCH)</div></div>
+   <div class="card"><h3>Mediano plazo · 2 a 6 años</h3><p>Ensayo CHOP, doble ciego: fórmula con 2.9 frente a 1.77 g/100 kcal. A los 6 años, IMC +0.51 kg/m² (IC 95% 0.13–0.90) y el doble de riesgo de exceso de grasa corporal (OR 2.13).</p><div class="src">Weber 2014; Totzauer 2018</div></div>
+   <div class="card"><h3>Largo plazo · edad escolar en adelante</h3><p>La alimentación en la infancia tendría efecto de programación sobre IMC, obesidad y adiposidad. No hay ensayos que sigan a los niños hasta la adultez; las proyecciones de por vida son modelos.</p><div class="src">Koletzko 2019; Sonntag 2019</div></div></div>
+   <div class="note">Límite de la evidencia: los ensayos midieron fórmula de inicio en el primer año. Para continuación y niños mayores de 1 año es más escasa (Ferré 2021) y el aporte de la fórmula pesa menos porque ya comen otros alimentos.</div>
+   <div class="foot"><span>Lactancia materna exclusiva hasta los 6 meses sigue siendo la referencia; la fórmula es la alternativa cuando no es posible.</span></div>`);
+  // --- Azúcares por MR: todas las latas, 2 láminas (las sin dato se marcan)
+  const colOf=r=>r.name.startsWith("Nutribén")?"#1f7a7a":(r.name.startsWith("Similac Confort")?"#c8553d":"#6b8fa3");
+  const mrH=(codes,k)=>codes.reduce((s,g)=>s+k.hd+DATA.filter(r=>r.grupo===g).length*k.row+6,8)+22;
+  function mrCol(codes,Hf,k){
+    const W=620,L=k.L,R=46,max=13,rowH=k.row,hdH=k.hd,fs=k.fs,sx=v=>L+(W-L-R)*v/max;
+    let y=8,body="",ys=[];
+    codes.forEach(g=>{
+      body+=`<text x="0" y="${y+hdH-10}" font-size="${fs+2}" font-weight="700" fill="#14324a">${esc(GN[g])}</text><line x1="0" x2="${W}" y1="${y+hdH-4}" y2="${y+hdH-4}" stroke="#d5dbdf"/>`;
+      y+=hdH;
+      DATA.filter(r=>r.grupo===g).sort((a,b)=>(b.sug===null)-(a.sug===null)||(b.sug-a.sug)||a.name.localeCompare(b.name)).sort((a,b)=>((a.sug===null)-(b.sug===null))||(b.sug-a.sug)).forEach(r=>{
+        const nb=r.name.startsWith("Nutribén"),by=y+rowH*0.16,bh=rowH*0.66,ty=by+bh*0.78;
+        body+=`<text x="${L-10}" y="${ty}" font-size="${fs}" text-anchor="end" font-weight="${nb?700:400}">${esc(r.short)}</text>`;
+        if(r.sug===null) body+=`<text x="${L+6}" y="${ty}" font-size="${fs-1}" font-style="italic" fill="#b7791f">no informa lactosa</text>`;
+        else body+=`<rect x="${L}" y="${by}" width="${Math.max(2,sx(r.sug)-L)}" height="${bh}" rx="4" fill="${colOf(r)}"/><text x="${sx(r.sug)+7}" y="${ty}" font-size="${fs}" font-weight="700" fill="${r.sug>10?"#c8553d":"#1e2a32"}">${r.sug.toFixed(1)}</text>`;
+        y+=rowH;
+      });
+      y+=6;
+    });
+    const H=Hf||y+22,top=8;
+    let grid=[0,5,10].map(v=>`<line x1="${sx(v)}" x2="${sx(v)}" y1="${top}" y2="${y}" stroke="#e3e8eb"/><text x="${sx(v)}" y="${y+16}" font-size="14" text-anchor="middle" fill="#5b6770">${v}</text>`).join("");
+    grid+=`<line x1="${sx(10)}" x2="${sx(10)}" y1="${top}" y2="${y}" stroke="#c8553d" stroke-width="2.5" stroke-dasharray="6 5"/><text x="${sx(10)+4}" y="${top+10}" font-size="13" font-weight="700" fill="#c8553d">10% OMS</text>`;
+    return `<div class="chart" style="margin-bottom:0"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMin meet" role="img" aria-label="Azúcar no lácteo como porcentaje de la energía">${grid}${body}</svg></div>`;
+  }
+  const K1={L:238,row:26,hd:32,fs:16},K2={L:262,row:36,hd:40,fs:19};
+  const K1h=Math.max(mrH(["e1","e2","e3"],K1),mrH(["conf","sl"],K1)),K2h=Math.max(mrH(["hid","bp"],K2),mrH(["soy","arr"],K2));
+  const sugFoot='% de la energía como azúcar no lácteo = g por 100 kcal × 4 kcal/g. Similac Confort 1 (rojo): azúcares añadidos declarados. “No informa lactosa”: la etiqueta no separa la lactosa de los azúcares totales, así que no se puede calcular. El 10% de la OMS es para la dieta total; aquí es sólo referencia.';
+  L.push(`<p class="kicker">Azúcares · Recomendación frente a realidad</p><h2>El único azúcar de la leche humana es la lactosa</h2>
+   <p class="lead2"><b>OMS 2015:</b> azúcares libres bajo 10% de la energía (fuerte) y 5% (condicional). <b>ESPGHAN 2017:</b> los niños europeos consumen más de lo recomendado. La leche humana aporta lactosa; las fórmulas la usan como carbohidrato principal.</p>
+   <div class="two">${mrCol(["e1","e2","e3"],K1h,K1)}${mrCol(["conf","sl"],K1h,K1)}</div>
+   <div class="foot"><span>${sugFoot}</span></div>`);
+  L.push(`<p class="kicker">Azúcares · Recomendación frente a realidad</p><h2>Azúcar no lácteo por mercado relevante (continuación)</h2>
+   <div class="two">${mrCol(["hid","bp"],K2h,K2)}${mrCol(["soy","arr"],K2h,K2)}</div>
+   <div class="foot"><span>${sugFoot}</span></div>`);
+  // --- Azúcares: consecuencias
+  L.push(`<p class="kicker">Azúcares · Evidencia</p><h2>Qué le pasa al niño cuando el carbohidrato deja de ser lactosa</h2>
+   <div class="cards three ev"><div class="card"><h3>Corto plazo</h3><p>Reemplazar lactosa por jarabe de maíz cambia la respuesta metabólica después de la toma (ensayo aleatorizado) y el patrón de glucosa a los 6 meses (45 lactantes, estudio transversal).</p><div class="src">Slupsky 2017; Esaian 2026</div></div>
+   <div class="card"><h3>Mediano plazo</h3><p>Lactantes alimentados sobre todo con fórmula consumieron casi el doble de energía como azúcar añadido y subieron de peso más rápido. En 15 000 lactantes, fórmula con jarabe de maíz: 10% más riesgo de obesidad a los 2 y 4 años frente a base lactosa.</p><div class="src">Kong 2021; cohorte WIC (FDA 2026)</div></div>
+   <div class="card"><h3>Largo plazo</h3><p>La exposición temprana a azúcar añadido por la fórmula se asocia con mayor ingesta de azúcar añadido al empezar los alimentos. El efecto sobre el gusto por lo dulce a los 8 a 12 años no se confirmó en otra cohorte.</p><div class="src">Griebel-Thompson 2023; Yuan 2021</div></div></div>
+   <div class="note">Evidencia mayormente observacional: asocia, no prueba causa. Por eso la conducta razonable es leer el rótulo y preferir la lactosa cuando no hay indicación de quitarla.</div>
+   <div class="foot"><span>Las fórmulas sin lactosa se reservan para intolerancia demostrada o galactosemia.</span></div>`);
+  // --- DHA y ARA: por qué importan y qué tan firme es la evidencia
+  L.push(`<p class="kicker">DHA y ARA · Evidencia</p><h2>Por qué importan el DHA y el ARA, y qué tan firme es la evidencia</h2>
+   <div class="cards three ev dha"><div class="card"><h3>Por qué importan</h3><p>La leche materna trae ambos. El cerebro acumula grandes cantidades en los primeros dos años, y el DHA del cerebro depende de lo que se coma. El informe FAO/OMS sobre grasas los considera esenciales para el cerebro.</p><div class="src">FAO/OMS 2010; Arch Pédiatr 2020</div></div>
+   <div class="card"><h3>Visión: la evidencia más firme</h3><p>Con DHA al 0.32% de los ácidos grasos, la agudeza visual a los 12 meses mejoró; dosis mayores no sumaron. A los 18 meses esa dosis bastó para la función cognitiva. Cochrane: 4 de 9 estudios de agudeza visual con beneficio, calidad baja.</p><div class="src">Birch 2010; Drover 2011; Jasani 2017</div></div>
+   <div class="card"><h3>Cognición: aún incierto</h3><p>Cochrane (15 ensayos, 1 889 niños): sin diferencia en Bayley a los 18 meses. Metaanálisis de 2020: sin beneficio en CI desde los 2.5 años, con gran incertidumbre. Metaanálisis de 2025 (9 ensayos): efecto pequeño (DEM 0.21), mayor con relación DHA/ARA de 0.5 a 1.</p><div class="src">Jasani 2017; PLOS One 2020; Nutrients 2025</div></div></div>
+   <div class="note"><b>ARA, en debate.</b> EFSA 2014 considera que no hace falta añadirlo junto al DHA; otros expertos piden mantenerlo hasta probar que las fórmulas sólo con DHA son seguras. Referencia FAO/OMS: DHA 0.1–0.18% y ARA 0.2–0.3% de la energía. Nutribén vigente (cálculo propio): Natal 21 mg de DHA y 23 de ARA por 100 kcal (0.19% y 0.21%); Continuación 21 y 22 mg.</div>
+   <div class="foot"><span>Evidencia mixta: la vista mejora con más seguridad que la cognición. La lactancia materna sigue siendo la referencia. Texto clínico: borrador para validar por la Dra.</span></div>`);
+  // --- TCM: para qué sirve y qué tan firme es la evidencia
+  L.push(`<p class="kicker">TCM · Evidencia</p><h2>Para qué sirve el TCM y qué tan firme es la evidencia</h2>
+   <div class="cards three ev dha"><div class="card"><h3>Qué es y cómo actúa</h3><p>Triglicéridos de cadena media. A diferencia de las grasas de cadena larga, no necesitan bilis para emulsionarse ni micelas para absorberse: pasan al hígado por la vena porta, unidos a albúmina.</p><div class="src">Mancell 2026</div></div>
+   <div class="card"><h3>Dónde tiene sentido</h3><p>Malabsorción de grasa, como en colestasis y atresia biliar, donde es el manejo dietético más usado. La evidencia es limitada: mejor absorción de grasa en estudios sobre todo observacionales, sin dosis óptima ni vínculo firme con crecimiento o desenlaces clínicos.</p><div class="src">Mancell 2026, Proc Nutr Soc</div></div>
+   <div class="card"><h3>Dónde no hay evidencia</h3><p>Prematuros: fórmula con más o menos TCM casi no cambia el crecimiento a corto plazo. Cólico: no hay evidencia de que añadir TCM tenga efecto, y ESPGHAN no recomienda de rutina las fórmulas anticólico.</p><div class="src">Perretta 2021 (Cochrane); Comité de Nutrición ESPGHAN</div></div></div>
+   <div class="note"><b>Lectura prudente:</b> el TCM respalda el uso en malabsorción de grasa, no como beneficio para cólico ni crecimiento. TCM por 100 kcal (% de la grasa): Nutribén Hidrolizada 1, 1.3 g (23%); Arroz hidrolizado, 1.2 g (23%); Bajo Peso, 0.9 g (19%); Confort, 0.7 g (14%). Entre las otras marcas sólo Pepti Jr lo declara: 2.5 g (48%).</div>
+   <div class="foot"><span>Cálculo propio sobre fichas y etiquetas. Texto clínico: borrador para validar por la Dra.</span></div>`);
+  const SEG=[["e1","Etapa 1 (0 a 6 meses): Natal frente a Similac 1 y Enfamil 1"],["e2","Etapa 2 (6 a 12 meses)"],["e3","Etapa 3 (1 año en adelante)"],["conf","Confort"],["sl","Sin lactosa"],["hid","Hidrolizadas"],["soy","Soya"],["arr","Arroz hidrolizado"],["bp","Bajo peso"]];
+  const CONC={
+   e1:"Los tres cumplen Codex (1.8–3.0). En proteína, Natal (1.94) iguala a Enfamil 1 (1.90) y queda 0.11 bajo Similac 1 (2.05): no diferencia. Lo que diferencia es el DHA: Natal 21 mg, Enfamil 1 17 y Similac 1 10. El ARA es parejo (22 a 25). Natal declara azúcar 100% lactosa; los otros no informan lactosa.",
+   e2:"Similac 2 (3.14) y Gain 2 (3.17) superan el máximo Codex de 3.0 para continuación (CXS 156, revisión 2023). Nutribén Continuación (1.90) cumple y tiene la menor proteína del segmento, cerca del mínimo de 1.8. Su DHA y ARA (21 y 22 mg) triplican el DHA y superan el ARA de Similac 2 y Gain 2 (6.9 y 7.0; 14). Sus azúcares son sobre todo lactosa (1.3% de la energía como no lácteo) y lleva maltodextrina.",
+   e3:"Codex no fija máximo de proteína para productos de 12 a 36 meses (mínimo 1.8), así que las cinco cumplen. NAN Supreme 3 (3.10) tiene la proteína más alta; Nutribén Crecimiento (3.01) es la segunda. Crecimiento tiene el DHA (18.7 mg) y el hierro (1.67 mg) más altos del grupo y azúcares sólo lactosa (0 g añadidos en su ficha), pero la menor grasa (2.2 g/100 kcal frente a 3.4–4.8) y no declara ARA. ESPGHAN sugiere composición similar a continuación; la OMS y la AAP discuten la necesidad de estas leches.",
+   conf:"Cinco fórmulas entre 2.2 y 2.6, todas bajo 3.0. Nutribén Confort tiene la menor proteína (2.19) y declara DHA y ARA de 25 mg y TCM (0.7 g/100 kcal). Su azúcar no lácteo es cerca de 2% de la energía, y lleva maltodextrina (27.6 g/100 g). Similac Confort 1 es la única con azúcares añadidos declarados: cerca de 11% de la energía.",
+   sl:"Nutribén Sin Lactosa (2.45) y Similac sin lactosa (2.13) cumplen Codex. Al quitar la lactosa hay que poner otro carbohidrato: Nutribén declara 4.8 g de azúcares por 100 g (cerca de 4% de la energía); Similac no lo informa. Nutribén declara DHA y ARA de 25 mg; Similac, 10 y 20. Con jarabe de maíz hay cambios metabólicos y más riesgo de obesidad en cohortes. Reservar para intolerancia demostrada.",
+   hid:"Las cinco cumplen Codex (ninguna baja de 2.25, que exigiría evaluación clínica). Declaran TCM Nutribén Hidrolizada 1 (1.3 g/100 kcal), Pepti Jr (2.5) y Nutribén Hidrolizada 2 (1.0); Nutramigen y Alfare no. El TCM es útil en malabsorción de grasa. Azúcar no lácteo: Nutribén cerca de 4% de la energía, Pepti Jr cerca de 6%. Las Nutribén declaran DHA (24 mg) pero no ARA; Nutramigen sí (25).",
+   soy:"Nutribén Soja (2.51) e Isomil 1 (2.50) cumplen Codex para soya (2.25–3.0). Uso acotado: galactosemia o dieta vegetariana; no es primera opción en alergia a proteína de leche de vaca. Nutribén Soja declara DHA de 25 mg y no ARA; Isomil 1, 10 y 20. Su azúcar no lácteo es cerca de 4% de la energía; el de Isomil no se puede calcular. La ficha de Nutribén Soja es de 2019: pedir actualización a Alter.",
+   arr:"Similac Rice trae 3.01 g/100 kcal, apenas sobre el máximo Codex de 3.0, y 2.0 g de azúcar sin lactosa (cerca de 8% de la energía) declarado como “azúcares”, no como añadidos. Nutribén Arroz Hidrolizado (2.38) cumple Codex; su azúcar no lácteo es cerca de 3% de la energía y declara TCM (1.2 g/100 kcal) y DHA de 23 mg, pero no ARA, que Similac Rice sí trae (26).",
+   bp:"Los prematuros tienen requerimientos de proteína mayores, así que Nutribén Bajo Peso (3.20) y Neosure (2.59) no se comparan con el máximo de término. Nutribén Bajo Peso declara TCM (0.9 g/100 kcal) y DHA y ARA de 22 mg; Neosure no declara TCM. Azúcar no lácteo: Nutribén cerca de 0.2% de la energía, Neosure cerca de 3%."};
+  const COLS=[["Proteína g","prot",2],["Grasa g","grasa",1],["Carbohid. g","cho",1],["Azúcar no lácteo g","azuc_nolact",1],["TCM g","tcm",1],["DHA mg","dha",1],["ARA mg","ara",1],["Hierro mg","fe",2]];
+  const rng=(rs,k)=>{const v=rs.map(r=>r.k[k]).filter(x=>x!==null&&x!==undefined);return v.length?{n:v.length,min:Math.min(...v),max:Math.max(...v)}:{n:0};};
+  SEG.forEach(([g,nm])=>{
+    let rs=DATA.filter(r=>r.grupo===g); if(g==="e1") rs=["Nutribén Natal","Similac 1","Enfamil Premium Promental 1","Gain 1"].map(n=>DATA.find(r=>r.name===n));
+    const N=rs.length, lim=LIM[g];
+    const head='<tr><th>Producto</th>'+COLS.map(c=>`<th>${c[0]}</th>`).join("")+'</tr>';
+    const body=rs.map(r=>'<tr'+(g==="e1"&&r.name==="Gain 1"?' style="opacity:.5"':'')+'><td>'+esc(r.short)+(g==="e1"&&r.name==="Gain 1"?' (otra lata)':'')+'</td>'+COLS.map(c=>{const v=r.k[c[1]];
+      if((v===null||v===undefined)&&r.ingr&&r.ingr[c[1]]) return '<td><span class="ing">en ingredientes, sin mg</span></td>';
+      if(c[1]==="prot"){const x=r2(v);const cl=(lim!==null&&x>lim)?"hi":"";return `<td>${cl?`<span class="${cl}">${v.toFixed(2)}</span>`:v.toFixed(2)}</td>`;}
+      return `<td>${cell(v,c[2],false)}</td>`;}).join("")+'</tr>').join("");
+    const p=rng(rs,"prot"), oL=lim===null?0:rs.filter(r=>r2(r.k.prot)>lim).length;
+    const sg=rs.map(r=>r.sug).filter(x=>x!==null&&x!==undefined);
+    const sgTxt=sg.length?(sg.length<N?`${sg.length} de ${N}: `:"")+(Math.min(...sg)===Math.max(...sg)?`${Math.min(...sg).toFixed(1)}%`:`${Math.min(...sg).toFixed(1)}–${Math.max(...sg).toFixed(1)}%`)+" de la energía":"no calculable en la etiqueta";
+    const sgShow=g==="e1"?"Natal: 100% lactosa. Similac 1 y Enfamil 1 no informan lactosa.":sgTxt;
+    const lect=`<div class="lect"><div class="card${oL?" alert":""}"><h3>Proteína</h3><p>${N===1?p.min.toFixed(2):`${p.min.toFixed(2)}–${p.max.toFixed(2)}`} g/100 kcal. ${lim===null?(g==="e3"?"Codex: sin máximo.":"Sin tope de término."):(oL?`${oL} de ${N} sobre el máximo Codex (${lim.toFixed(1)}).`:`Todas bajo el máximo Codex (${lim.toFixed(1)}).`)}</p></div>
+      <div class="card"><h3>Azúcar no lácteo</h3><p>${sgShow}</p></div></div>`;
+    L.push(`<p class="kicker">Comparativa por segmento</p><h2>${nm}</h2><table class="t${(N>=5||g==="e1")?" cmp":""}">${head}${body}</table>${lect}<div class="conc${(N>=5||g==="e1")?" sm":""}"><b>Conclusión</b> ${CONC[g]}</div><div class="foot"><span>Por 100 kcal, desde la etiqueta. Rojo: proteína sobre el máximo Codex de su tipo. Nutribén: ficha vigente de Alter (Natal y Continuación)${rs.some(r=>r.name.startsWith("Nutribén")&&!["Nutribén Natal","Nutribén Continuación"].includes(r.name))?"; otras fichas de Alter por confirmar vigencia"+(rs.some(r=>r.name==="Nutribén Hidrolizada 2")?" (Hidrolizada 2: vademécum)":""):""}. Textos clínicos: borrador para validar por la Dra.</span></div>`);
+    if(g==="e1"){
+      const pr=n=>DATA.find(r=>r.name===n).k.prot, KC=97500, G=v=>Math.round(v*KC/100);
+      const it=[{label:"CHOP, proteína baja",v:1.77,color:"#b7bec3"},{label:"Enfamil 1",v:pr("Enfamil Premium Promental 1"),color:COL.e1},{label:"Nutribén Natal",v:pr("Nutribén Natal"),color:COL.e1,bold:true},{label:"Similac 1",v:pr("Similac 1"),color:COL.e1},{label:"CHOP, proteína alta",v:2.9,color:"#b7bec3"}];
+      L.push(`<p class="kicker">Etapa 1 · Proteína frente a CHOP</p><h2>Las tres, lejos del grupo de riesgo de CHOP</h2>
+       <div class="chart">${barChart(it,{max:3.6,rowH:46,ticks:[0,1,2,3],band:[1.8,3.0],dec:2,aria:"Proteína de Natal, Similac 1 y Enfamil 1 frente a los grupos bajo y alto de CHOP"})}</div>
+       <div class="cards three ev dha"><div class="card"><h3>Lo que demostró CHOP</h3><p>1.77 frente a 2.9 g/100 kcal en el primer año: a los 6 años, IMC +0.51 y riesgo de obesidad 2.43 veces mayor con la proteína alta.</p><div class="src">Weber 2014; Koletzko 2009</div></div>
+       <div class="card"><h3>Dónde caen las latas</h3><p>Proteína acumulada en 6 meses (ingesta supuesta): Enfamil 1, ${G(pr("Enfamil Premium Promental 1"))} g; Natal, ${G(pr("Nutribén Natal"))} g; Similac 1, ${G(pr("Similac 1"))} g. CHOP: 1 726 g frente a 2 828 g.</p></div>
+       <div class="card"><h3>Límite de la lectura</h3><p>Entre las tres la diferencia es de unos 0.1 g/100 kcal (IMC proyectado de 0.06 a 0.13, si el efecto fuera lineal). Es una extrapolación, no un hallazgo. En 1.7 frente a 2.1 g/100 kcal no hubo diferencia a los 6 años.</p><div class="src">Muts 2025</div></div></div>
+       <div class="foot"><span>Proteína acumulada = g/100 kcal × 97 500 kcal (0 a 6 meses, ingesta supuesta). Texto clínico: borrador para validar por la Dra.</span></div>`);
+    }
+  });
+  L.push(`<p class="kicker">Conclusiones</p><h2>Qué se llevan de la lectura de etiquetas</h2>
+    <div class="cards"><div class="card alert"><h3>Proteína</h3><p>${overL.length} de ${N22} superan el máximo Codex de su tipo (${sub(overL)}). La evidencia asocia más proteína en el primer año con más IMC a los 6 años.</p></div>
+    <div class="card"><h3>Azúcares</h3><p>La lactosa es el azúcar de la leche humana. El azúcar no lácteo aparece en confort, arroz y especiales; hasta 11% de la energía en un confort.</p></div>
+    <div class="card"><h3>TCM, DHA y ARA</h3><p>Nutribén declara TCM en Confort, Hidrolizadas, Arroz y Bajo Peso; entre las competidoras, sólo Pepti Jr. Declara DHA en todo el portafolio, pero no ARA en Crecimiento, Hidrolizadas, Soja ni Arroz.</p></div>
+    <div class="card"><h3>Nutribén</h3><p>Natal: 1.94 g de proteína por 100 kcal, azúcares 100% lactosa y DHA de 21 mg. Continuación: 1.90 g, bajo el máximo Codex, con DHA y ARA de 21 y 22 mg. Crecimiento (3.01) cumple; Codex no fija máximo a esa edad.</p></div></div>
+    <div class="foot"><span>Decida por indicación clínica y por la etiqueta, no por la marca.</span></div>`);
+  const st=$("#stage"); st.innerHTML="";
+  L.forEach((h,i)=>{const d=document.createElement("div");d.className="slide"+(i===0?" cover":"");d.innerHTML=h; st.appendChild(d);});
+  const nav=document.createElement("div");nav.id="nav";nav.innerHTML='<button id="pv" aria-label="Anterior">◀</button><button id="nx" aria-label="Siguiente">▶</button><button id="fs">Pantalla completa</button><button id="ex">Salir</button>';
+  st.appendChild(nav); const pr=document.createElement("div");pr.id="progress";st.appendChild(pr);
+  slides=[...st.querySelectorAll(".slide")]; go(0);
+  $("#pv").onclick=()=>go(cur-1); $("#nx").onclick=()=>go(cur+1);
+  $("#fs").onclick=()=>{try{(document.fullscreenElement?document.exitFullscreen():$("#facil").requestFullscreen()).catch(()=>{});}catch(e){}};
+  $("#ex").onclick=()=>show("home");
+}
+function go(i){ cur=Math.max(0,Math.min(slides.length-1,i)); slides.forEach((s,j)=>s.classList.toggle("on",j===cur)); const p=$("#progress"); if(p) p.style.width=((cur+1)/slides.length*100)+"%"; }
+function fit(){ const st=$("#stage"); const k=Math.min(innerWidth/1280,innerHeight/720); st.style.transform=`scale(${k})`; }
+addEventListener("resize",fit);
+addEventListener("keydown",e=>{ if($("#facil").classList.contains("hidden")) return;
+  if(["ArrowRight","PageDown"," "].includes(e.key)){e.preventDefault();go(cur+1);} else if(["ArrowLeft","PageUp"].includes(e.key)){e.preventDefault();go(cur-1);} else if(e.key==="Home")go(0); else if(e.key==="End")go(slides.length-1);});
+$("#stage").addEventListener("click",e=>{ if(e.target.closest("#nav")) return; const r=$("#stage").getBoundingClientRect(); go(e.clientX-r.left>r.width/2?cur+1:cur-1); });
+
+/* ---------------- captura ---------------- */
+const FIELDS=[["kcal","Energía (kcal)"],["prot","Proteína (g)"],["grasa","Grasa (g)"],["cho","Carbohidratos (g)"],["azuc","Azúcares totales (g)"],["lact","Lactosa (g)"],["anad","Azúcares añadidos (g)"],["ara","ARA (mg)"],["dha","DHA (mg)"],["fe","Hierro (mg)"],["tcm","TCM (g)"]];
+let unlocked=false, rowsG=[];
+try{ rowsG=JSON.parse(localStorage.getItem("taller_filas")||"[]"); $("#grp").value=localStorage.getItem("taller_grupo")||""; }catch(e){}
+function saveLS(){ try{ localStorage.setItem("taller_filas",JSON.stringify(rowsG)); localStorage.setItem("taller_grupo",$("#grp").value);}catch(e){} }
+$("#grp").addEventListener("input",saveLS);
+$("#prod").innerHTML='<option value="">Elija el producto…</option>'+["e3","conf","e1","e2","sl","hid","soy","arr","bp"].map(g=>`<optgroup label="${GN[g]}">`+DATA.filter(r=>r.grupo===g).map(r=>`<option value="${esc(r.name)}">${esc(r.short)}</option>`).join("")+"</optgroup>").join("")+'<option value="__otro">Otro producto…</option>';
+$("#fields").innerHTML=FIELDS.map(([id,l])=>`<div class="f"><label for="f_${id}">${l}</label><input id="f_${id}" inputmode="decimal" autocomplete="off"></div>`).join("");
+$("#prod").onchange=()=>$("#otroBox").classList.toggle("hidden",$("#prod").value!=="__otro");
+function num(id){ const v=$("#f_"+id).value.replace(",","."); return v.trim()===""?null:(isNaN(Number(v))?null:Number(v)); }
+function basis(){ return document.querySelector('input[name=basis]:checked').value; }
+function calc(){
+  const kc=num("kcal"), b=basis(); const o={}; let ok=true;
+  ["prot","grasa","cho","azuc","lact","anad","ara","dha","fe","tcm"].forEach(k=>{
+    const v=num(k);
+    if(v===null){o[k]=null;return;}
+    if(b==="kcal"){o[k]=v;return;}
+    if(kc===null||kc<=0){o[k]=null;ok=false;return;}
+    o[k]=v*100/kc;
+  });
+  o.azuc_nolact=(o.azuc!==null&&o.lact!==null)?Math.max(0,o.azuc-o.lact):null;
+  o._ok=ok; return o;
+}
+function toast(m){ const d=document.createElement("div"); d.className="toast"; d.textContent=m; document.body.appendChild(d); setTimeout(()=>d.remove(),2200); }
+function flagsOf(o){
+  const f=[];
+  if(o.prot!==null){ if(o.prot>3) f.push(["alert","Proteína sobre 3.0 g/100 kcal"]); else if(o.prot<1.8) f.push(["warn","Proteína bajo 1.8 g/100 kcal"]); else f.push(["ok","Proteína dentro de 1.8–3.0"]); }
+  if(o.anad!==null&&o.anad>0) f.push(["alert","Declara azúcares añadidos"]);
+  else if(o.azuc_nolact!==null&&o.azuc_nolact>1) f.push(["warn","Azúcar no lácteo > 1 g/100 kcal"]);
+  if(o.tcm===null) f.push(["warn","TCM no declarado"]); else f.push(["ok","Declara TCM"]);
+  if(o.dha!==null&&o.ara===null) f.push(["warn","DHA sin ARA"]);
+  if(o.dha===null) f.push(["warn","DHA no declarado"]);
+  return f;
+}
+const KP=[["prot","Proteína g",2],["grasa","Grasa g",1],["azuc_nolact","Azúcar no lácteo g",1],["dha","DHA mg",1],["ara","ARA mg",1],["fe","Hierro mg",2],["tcm","TCM g",1]];
+function renderLive(){
+  const o=calc();
+  $("#live").innerHTML=KP.map(([k,l,d])=>{const v=o[k]; const al=(k==="prot"&&v!==null&&v>3);
+    return `<div class="kpi${al?" alert":""}"><span>${l}</span><b>${v===null?"—":v.toFixed(d)}</b></div>`;}).join("");
+  const f=flagsOf(o);
+  let msg="";
+  if(basis()!=="kcal"&&num("kcal")===null) msg='<span class="tag warn">Falta anotar las kcal de la base</span>';
+  $("#flags").innerHTML=msg+f.map(([c,t])=>`<span class="tag ${c}">${t}</span>`).join("");
+}
+document.querySelectorAll("#fields input, input[name=basis]").forEach(e=>e.addEventListener("input",renderLive));
+renderLive();
+function clearForm(){ document.querySelectorAll("#fields input").forEach(e=>e.value=""); $("#prod").value=""; $("#otro").value=""; $("#otroBox").classList.add("hidden"); renderLive(); }
+$("#clear").onclick=clearForm;
+$("#save").onclick=()=>{
+  const p=$("#prod").value; if(!p){toast("Elija el producto");return;}
+  const name=p==="__otro"?($("#otro").value.trim()||"Otro producto"):p;
+  const o=calc();
+  if(basis()!=="kcal"&&num("kcal")===null){toast("Anote las kcal de la base de la etiqueta");return;}
+  if(o.prot===null){toast("Falta la proteína");return;}
+  const ref=DATA.find(r=>r.name===p);
+  rowsG=rowsG.filter(r=>r.name!==name); rowsG.push({name,short:ref?ref.short:name,o,t:Date.now()});
+  saveLS(); renderTable(); clearForm(); toast("Guardado: "+name);
+};
+function cellC(v,d,alertIf){ return v===null||v===undefined?'<span class="nd">no declarado</span>':(alertIf?`<span class="hi">${v.toFixed(d)}</span>`:v.toFixed(d)); }
+function renderTable(){
+  if(!rowsG.length){ $("#tbl").innerHTML='<p class="empty">Aún no hay productos. Capture el primero arriba.</p>'; return; }
+  const head=["Producto","Proteína","Grasa","Azúcar no lácteo","Añadidos","TCM","DHA","ARA","Hierro","Alertas",""];
+  const rows=rowsG.map((r,i)=>{ const ref=DATA.find(d=>d.name===r.name); const o=r.o;
+    const rf=(k,d)=>unlocked&&ref&&ref.k[k]!==null&&ref.k[k]!==undefined?`<span class="ref">ref. ${ref.k[k].toFixed(d)}</span>`:"";
+    const fl=flagsOf(o).filter(x=>x[0]!=="ok").map(x=>`<span class="tag ${x[0]}" style="margin:2px">${x[1]}</span>`).join("");
+    return `<tr><td>${esc(r.short)}</td><td>${cellC(o.prot,2,o.prot>3)}${rf("prot",2)}</td><td>${cellC(o.grasa,1)}${rf("grasa",1)}</td><td>${cellC(o.azuc_nolact,1)}${rf("azuc_nolact",1)}</td><td>${cellC(o.anad,1)}</td><td>${cellC(o.tcm,1)}${rf("tcm",1)}</td><td>${cellC(o.dha,1)}${rf("dha",1)}</td><td>${cellC(o.ara,1)}${rf("ara",1)}</td><td>${cellC(o.fe,2)}${rf("fe",2)}</td><td style="text-align:left">${fl}</td><td><button class="btn sec sm" data-del="${i}" aria-label="Quitar ${esc(r.short)}">Quitar</button></td></tr>`; }).join("");
+  $("#tbl").innerHTML=`<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table><p class="empty">Valores por 100 kcal.${unlocked?" Referencia: lectura del facilitador.":""}</p>`;
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{rowsG.splice(+b.dataset.del,1);saveLS();renderTable();});
+}
+renderTable();
+$("#copy").onclick=async()=>{
+  if(!rowsG.length){toast("No hay filas");return;}
+  const h=["Grupo","Producto","Proteina g/100kcal","Grasa g/100kcal","Azucar no lacteo g/100kcal","Anadidos g/100kcal","TCM g/100kcal","DHA mg/100kcal","ARA mg/100kcal","Hierro mg/100kcal"];
+  const f=v=>v===null||v===undefined?"no declarado":v.toFixed(2);
+  const txt=[h.join("\t")].concat(rowsG.map(r=>[$("#grp").value||"-",r.name,f(r.o.prot),f(r.o.grasa),f(r.o.azuc_nolact),f(r.o.anad),f(r.o.tcm),f(r.o.dha),f(r.o.ara),f(r.o.fe)].join("\t"))).join("\n");
+  try{ await navigator.clipboard.writeText(txt); toast("Tabla copiada"); }catch(e){ toast("No se pudo copiar en este navegador"); }
+};
+let wipeArm=false;
+$("#wipe").onclick=()=>{ if(!wipeArm){wipeArm=true;$("#wipe").textContent="Toque otra vez para borrar";setTimeout(()=>{wipeArm=false;$("#wipe").textContent="Borrar todo";},3000);return;} rowsG=[];saveLS();renderTable();wipeArm=false;$("#wipe").textContent="Borrar todo"; };
+$("#unlock").onclick=()=>{
+  if(unlocked){unlocked=false;$("#unlock").textContent="Ver referencia (facilitador)";renderTable();return;}
+  $("#pinrow").classList.toggle("hidden"); if(!$("#pinrow").classList.contains("hidden")) $("#pin").focus();
+};
+$("#pinok").onclick=()=>{
+  if($("#pin").value==="taller"){unlocked=true;$("#pin").value="";$("#pinrow").classList.add("hidden");$("#unlock").textContent="Ocultar referencia";renderTable();}
+  else toast("Código incorrecto");
+};
+route();
+</script>
+</body>
+</html>
