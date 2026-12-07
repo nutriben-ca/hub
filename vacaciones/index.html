@@ -118,7 +118,7 @@ const TIPOS={vac:{t:'Vacaciones',d:true},ppc:{t:'Permiso personal (con cargo a v
 const MODOS={calf:'días calendario sin asuetos',cal:'días calendario',hab:'días hábiles'};
 const APROB=['gerente_general','gerente_distrito','jefe_visitador'];
 const ADMIN=['gerente_general','controller'];
-let sb=null,D=null,TAB=null,EDIT=null,SCAN=null,DOC=null,BUSY=false;
+let sb=null,D=null,TAB=null,EDIT=null,SCAN=null,DOC=null,BUSY=false,AJ=null,AJV=null;
 const toast=(t,ms=3500)=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>e.style.display='none',ms)};
 const msg=e=>String(e?.message||e||'Error').replace(/^.*?ERROR:\s*/,'');
 
@@ -172,7 +172,7 @@ function tabs(){
   const r=D.me.role,mine=(D.solicitudes||[]).filter(s=>s.estado==='pend'&&s.ruta[s.paso]===D.me.id).length,T=[];
   if(D.me.ficha&&r!=='gerente_general')T.push(['mia','Mi solicitud']);
   if(APROB.includes(r))T.push(['aprob',`Aprobaciones${mine?`<span class="n">${mine}</span>`:''}`]);
-  if(ADMIN.includes(r))T.push(['equipo','Saldos del equipo']);
+  if(ADMIN.includes(r)){const pa=r==='gerente_general'?(D.ajustes||[]).filter(a=>a.estado==='pend').length:0;T.push(['equipo',`Saldos del equipo${pa?`<span class="n">${pa}</span>`:''}`])}
   T.push(['reglas','Reglas']);
   if(!T.find(t=>t[0]===TAB))TAB=(mine&&T.find(t=>t[0]==='aprob'))?'aprob':T[0][0];
   $('tabs').innerHTML=T.map(([k,t])=>`<button role="tab" data-t="${k}" aria-selected="${k===TAB}">${t}</button>`).join('');
@@ -228,16 +228,29 @@ function vAprob(){
   ${D.me.role==='gerente_general'&&otras.length?`<section class="card"><h2>En trámite con el jefe de visitadores</h2>${otras.map(s=>card(s,false)).join('')}</section>`:''}
   <section class="card"><h2>Próximas ausencias aprobadas</h2>${prox.length?`<div class="scroll"><table class="stack"><thead><tr><th>Colaborador</th><th>País</th><th>Tipo</th><th class="n">Desde</th><th class="n">Hasta</th><th class="n">Días</th></tr></thead><tbody>${prox.map(s=>`<tr><td>${esc(s.nombre)}</td><td>${esc(s.pais)}</td><td>${TIPOS[s.tipo].t}</td><td class="n">${F(P(s.ini))}</td><td class="n">${F(P(s.fin))}</td><td class="n">${s.dias}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Ninguna por ahora.</div>'}</section>`;
 }
+function vAjustes(){
+  const A=D.ajustes||[],gg=D.me.role==='gerente_general',pend=A.filter(a=>a.estado==='pend');
+  const cambio=a=>[a.ingreso_ant!==a.ingreso_new?`Ingreso ${a.ingreso_ant?F(P(a.ingreso_ant)):'—'} → ${a.ingreso_new?F(P(a.ingreso_new)):'—'}`:'',a.gozados_ant!==a.gozados_new?`Gozados antes ${a.gozados_ant} → ${a.gozados_new}`:''].filter(Boolean).join(' · ');
+  const estA=a=>a.estado==='ok'?'<span class="pill p-ok">Aplicado</span>':a.estado==='no'?'<span class="pill p-no">Rechazado</span>':'<span class="pill p-pend">Pendiente de Gerencia</span>';
+  return `<section class="card"><h2>Ajustes de saldo</h2><p class="meta">Todo cambio a la fecha de ingreso o a los días gozados antes del sistema queda registrado con su motivo. Los que pide Controller se aplican solo cuando Gerencia General los aprueba.</p>
+  ${pend.length?pend.map(a=>`<div class="req"><h3>${esc(a.nombre)}</h3><div>${esc(cambio(a))}</div><div class="meta">Pidió ${esc(a.solicitado_por)} · ${FH(a.creado)} · Motivo: ${esc(a.motivo)}</div>
+   ${gg?`<label class="f" for="ca-${a.id}">Comentario (obligatorio para rechazar)</label><input id="ca-${a.id}" maxlength="500"><div class="acts"><button class="btn ok" data-aj="ok" data-id="${a.id}">Aprobar ajuste</button><button class="btn no" data-aj="no" data-id="${a.id}">Rechazar</button></div>`:estA(a)}</div>`).join(''):''}
+  <h3 style="margin:16px 0 8px;font-size:18px">Bitácora</h3>
+  ${A.filter(a=>a.estado!=='pend').length?`<div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Colaborador</th><th>Cambio</th><th>Motivo</th><th>Pidió</th><th>Estado</th><th>Decidió</th></tr></thead><tbody>${A.filter(a=>a.estado!=='pend').map(a=>`<tr><td>${FH(a.creado)}</td><td>${esc(a.nombre)}</td><td>${esc(cambio(a))}</td><td>${esc(a.motivo)}</td><td>${esc(a.solicitado_por)}</td><td>${estA(a)}</td><td>${esc(a.decidido_por||'')}${a.comentario?`<div class="meta">${esc(a.comentario)}</div>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Sin ajustes registrados.</div>'}</section>`;
+}
 function vEquipo(){
   const rows=(D.equipo||[]).map(e=>{const b=e.saldo||{};return `<tr><td>${esc(e.nombre)}<div class="meta">${esc(e.puesto||'')}</div></td><td>${esc(e.pais)}</td>
    <td class="n"><input type="date" data-ing="${e.profile_id}" value="${e.ingreso||''}" aria-label="Fecha de ingreso de ${esc(e.nombre)}"></td>
    <td class="n"><input type="number" min="0" step="1" data-goz="${e.profile_id}" value="${e.gozados_inicial}" style="width:80px" aria-label="Días gozados antes del sistema"></td>
    <td class="n">${b.sin_ingreso?'—':b.devengado}</td><td class="n">${b.sin_ingreso?'—':b.gozados}</td><td class="n">${b.pendientes??0}</td>
    <td class="n"><b>${b.sin_ingreso?'—':b.disponible}</b>${b.disponible>60?' <span class="pill p-no">+2 períodos</span>':''}</td>
-   <td class="n"><button class="btn alt" data-save="${e.profile_id}" style="min-height:40px">Guardar</button></td></tr>`}).join('');
+   <td class="n">${(D.ajustes||[]).some(a=>a.profile_id===e.profile_id&&a.estado==='pend')?'<span class="pill p-pend">Ajuste pendiente</span>':`<button class="btn alt" data-save="${e.profile_id}" style="min-height:40px">${D.me.role==='gerente_general'?'Ajustar':'Solicitar ajuste'}</button>`}</td></tr>
+   ${AJ===e.profile_id?`<tr><td colspan="9" style="background:var(--soft)"><label class="f" for="aj-mot">Motivo del ajuste (obligatorio)</label><input id="aj-mot" maxlength="500" placeholder="Ej.: corrección del Excel previo, medio día de octubre 2025">
+   <div class="acts"><button class="btn" id="aj-ok" data-id="${e.profile_id}">${D.me.role==='gerente_general'?'Aplicar ajuste':'Enviar a Gerencia para aprobación'}</button><button class="btn alt" id="aj-no">Cancelar</button></div></td></tr>`:''}`}).join('');
   const all=D.solicitudes.slice().sort((a,b)=>b.ini.localeCompare(a.ini));
   return `<section class="card"><h2>Saldos del equipo</h2><p class="meta">Al ${F(HOY)}: un día por cada once días de servicio desde la fecha de ingreso (Código de Trabajo de Panamá, art. 54). “Gozados antes” son los días del Excel previo al sistema.</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Colaborador</th><th>País</th><th class="n">Ingreso</th><th class="n">Gozados antes</th><th class="n">Ganados</th><th class="n">Gozados</th><th class="n">En trámite</th><th class="n">Saldo</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>
+  ${vAjustes()}
   <section class="card"><h2>Registro de solicitudes</h2>${all.length?`<div class="scroll"><table class="stack"><thead><tr><th>Folio</th><th>Colaborador</th><th>Tipo</th><th class="n">Desde</th><th class="n">Hasta</th><th class="n">Días</th><th>Estado</th></tr></thead><tbody>${all.map(s=>`<tr><td>${s.folio}</td><td>${esc(s.nombre)}</td><td>${TIPOS[s.tipo].t}${s.scan_path?` <button class="btn alt" style="min-height:32px;padding:0 10px" data-verscan="${esc(s.scan_path)}">Ver constancia</button>`:''}</td><td class="n">${F(P(s.ini))}</td><td class="n">${F(P(s.fin))}</td><td class="n">${s.dias}</td><td>${est(s)}${s.estado==='ok'?` <span class="pill ${firmada(s)?'p-ok':'p-pend'}">${firmada(s)?'Firmada':'Sin firma del colaborador'}</span> <button class="btn alt" style="min-height:32px;padding:0 10px" data-doc="${s.id}">Acción</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Sin solicitudes todavía.</div>'}
   <div class="acts"><button class="btn alt" id="csv">Descargar registro (CSV para Excel)</button></div><div id="scanview"></div></section>`;
 }
@@ -355,7 +368,7 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
-  if(t.dataset.t){TAB=t.dataset.t;DOC=null;EDIT=null;SCAN=null;render();return}
+  if(t.dataset.t){TAB=t.dataset.t;DOC=null;EDIT=null;SCAN=null;AJ=null;AJV=null;render();return}
   if(t.id==='out'){await sb.auth.signOut();D=null;render();return}
   if(t.id==='canc-ed'){EDIT=null;SCAN=null;render();return}
   if(t.dataset.edit){EDIT=t.dataset.edit;const s=D.solicitudes.find(x=>x.id===EDIT);SCAN=s.scan_path?{path:s.scan_path,name:'constancia adjunta'}:null;render();scrollTo(0,0);return}
@@ -365,9 +378,21 @@ document.addEventListener('click',async e=>{
   if(t.dataset.a){t.disabled=true;await decidir(t.dataset.s,t.dataset.a);t.disabled=false;return}
   if(t.dataset.verscan){verScan(t.dataset.verscan,t);return}
   if(t.dataset.save){const id=t.dataset.save,ing=document.querySelector(`[data-ing="${id}"]`).value||null,goz=parseInt(document.querySelector(`[data-goz="${id}"]`).value,10);
+    const e=(D.equipo||[]).find(x=>x.profile_id===id);
     if(!(goz>=0)){toast('Días gozados inválidos');return}
-    const r=await sb.rpc('vac_admin_empleado',{p_profile:id,p_fecha_ingreso:ing,p_gozados_inicial:goz,p_puesto:null});
-    if(r.error)toast(msg(r.error));else{toast('Guardado');await cargar()}return}
+    if((e.ingreso||null)===ing&&e.gozados_inicial===goz){toast('No hay cambios');return}
+    AJ=id;AJV={ing,goz};render();
+    const ie=document.querySelector(`[data-ing="${id}"]`),ge=document.querySelector(`[data-goz="${id}"]`);ie.value=ing||'';ge.value=goz;$('aj-mot').focus();return}
+  if(t.id==='aj-no'){AJ=null;AJV=null;render();return}
+  if(t.id==='aj-ok'){const m=$('aj-mot').value.trim();if(!m){toast('Escribe el motivo');$('aj-mot').focus();return}
+    t.disabled=true;const r=await sb.rpc('vac_ajustar',{p_profile:t.dataset.id,p_fecha_ingreso:AJV.ing,p_gozados:AJV.goz,p_motivo:m});
+    if(r.error){toast(msg(r.error),6000);t.disabled=false;return}
+    AJ=null;AJV=null;toast(r.data==='aplicado'?'Ajuste aplicado y registrado':'Ajuste enviado a Gerencia para aprobación');await cargar();return}
+  if(t.dataset.aj){const id=t.dataset.id,c=($('ca-'+id)?.value||'').trim();
+    if(t.dataset.aj==='no'&&!c){toast('Escribe el motivo del rechazo');$('ca-'+id).focus();return}
+    t.disabled=true;const r=await sb.rpc('vac_decidir_ajuste',{p_id:id,p_accion:t.dataset.aj,p_comentario:c||null});
+    if(r.error){toast(msg(r.error),6000);t.disabled=false;return}
+    toast(t.dataset.aj==='ok'?'Ajuste aprobado y aplicado':'Ajuste rechazado');await cargar();return}
   if(t.id==='csv')csv();
   if(t.id==='firmar'){t.disabled=true;const r=await sb.rpc('vac_firmar',{p_id:t.dataset.id});if(r.error){toast(msg(r.error));t.disabled=false;return}toast('Acción de personal firmada');await cargar();return}
 });
