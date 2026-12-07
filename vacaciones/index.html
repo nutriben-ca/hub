@@ -77,11 +77,18 @@ td input{min-height:40px;padding:4px 8px}
 .doc h3{text-align:center;color:var(--navy);margin-bottom:14px}
 .sig{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;margin-top:40px;text-align:center;font-size:12px}
 .sig div{border-top:1px solid #0d1838;padding-top:4px}
+.sigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:24px}
+.esig{border:1.5px solid #0033A1;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.45;background:#f3f7ff}
+.esig.pend{border-style:dashed;border-color:#9aa6c4;background:#fff;color:#5a6688}
+.esig-t{font-size:11px;font-weight:800;color:#0033A1;letter-spacing:.02em;margin-bottom:2px}
+.esig.pend .esig-t{color:#8a5200}
+.esig-c{font-family:ui-monospace,Menlo,monospace;color:#5a6688}
+.legal{font-size:11.5px;color:#5a6688;margin-top:18px}
 .rules h3{font-size:18px;margin:18px 0 6px}.rules p,.rules li{max-width:72ch}
 .login{max-width:420px;margin:30px auto}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0d1838;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;max-width:90vw;display:none;z-index:9}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:8.5em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mut);font-size:12px}.stack td:empty{display:none}}
-@media print{.top,.acts,#toast{display:none!important}body{background:#fff}.card{border:0;padding:0}}
+@media print{.top,.acts,#toast,.noprint{display:none!important}body{background:#fff}.card{border:0;padding:0}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -194,7 +201,7 @@ function vMia(){
   </section></div>
   <section class="card"><h2>Mis solicitudes</h2>${mias.length?mias.map(s=>`<div class="req"><h3>${TIPOS[s.tipo].t}</h3>
    <div class="meta">${F(P(s.ini))} – ${F(P(s.fin))} · ${s.dias} días${s.motivo?' · '+esc(s.motivo):''}</div>${steps(s)}${est(s)}${coments(s)}${scanBox(s)}
-   <div class="acts">${s.estado==='dev'?`<button class="btn alt" data-edit="${s.id}">Corregir y reenviar</button>`:''}${['pend','dev'].includes(s.estado)?`<button class="btn alt" data-cancel="${s.id}">Cancelar solicitud</button>`:''}${s.estado==='ok'?`<button class="btn alt" data-doc="${s.id}">Acción de personal</button>`:''}</div></div>`).join(''):'<div class="empty">Aún no tienes solicitudes.</div>'}</section>`;
+   <div class="acts">${s.estado==='dev'?`<button class="btn alt" data-edit="${s.id}">Corregir y reenviar</button>`:''}${['pend','dev'].includes(s.estado)?`<button class="btn alt" data-cancel="${s.id}">Cancelar solicitud</button>`:''}${s.estado==='ok'?(firmada(s)?`<button class="btn alt" data-doc="${s.id}">Acción de personal (firmada)</button>`:`<button class="btn" data-doc="${s.id}">Firmar acción de personal</button>`):''}</div></div>`).join(''):'<div class="empty">Aún no tienes solicitudes.</div>'}</section>`;
 }
 function live(){
   if(!$('ini'))return;
@@ -231,7 +238,7 @@ function vEquipo(){
   const all=D.solicitudes.slice().sort((a,b)=>b.ini.localeCompare(a.ini));
   return `<section class="card"><h2>Saldos del equipo</h2><p class="meta">Al ${F(HOY)}: un día por cada once días de servicio desde la fecha de ingreso (Código de Trabajo de Panamá, art. 54). “Gozados antes” son los días del Excel previo al sistema.</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Colaborador</th><th>País</th><th class="n">Ingreso</th><th class="n">Gozados antes</th><th class="n">Ganados</th><th class="n">Gozados</th><th class="n">En trámite</th><th class="n">Saldo</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>
-  <section class="card"><h2>Registro de solicitudes</h2>${all.length?`<div class="scroll"><table class="stack"><thead><tr><th>Folio</th><th>Colaborador</th><th>Tipo</th><th class="n">Desde</th><th class="n">Hasta</th><th class="n">Días</th><th>Estado</th></tr></thead><tbody>${all.map(s=>`<tr><td>${s.folio}</td><td>${esc(s.nombre)}</td><td>${TIPOS[s.tipo].t}${s.scan_path?` <button class="btn alt" style="min-height:32px;padding:0 10px" data-verscan="${esc(s.scan_path)}">Ver constancia</button>`:''}</td><td class="n">${F(P(s.ini))}</td><td class="n">${F(P(s.fin))}</td><td class="n">${s.dias}</td><td>${est(s)}${s.estado==='ok'?` <button class="btn alt" style="min-height:32px;padding:0 10px" data-doc="${s.id}">Acción</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Sin solicitudes todavía.</div>'}
+  <section class="card"><h2>Registro de solicitudes</h2>${all.length?`<div class="scroll"><table class="stack"><thead><tr><th>Folio</th><th>Colaborador</th><th>Tipo</th><th class="n">Desde</th><th class="n">Hasta</th><th class="n">Días</th><th>Estado</th></tr></thead><tbody>${all.map(s=>`<tr><td>${s.folio}</td><td>${esc(s.nombre)}</td><td>${TIPOS[s.tipo].t}${s.scan_path?` <button class="btn alt" style="min-height:32px;padding:0 10px" data-verscan="${esc(s.scan_path)}">Ver constancia</button>`:''}</td><td class="n">${F(P(s.ini))}</td><td class="n">${F(P(s.fin))}</td><td class="n">${s.dias}</td><td>${est(s)}${s.estado==='ok'?` <span class="pill ${firmada(s)?'p-ok':'p-pend'}">${firmada(s)?'Firmada':'Sin firma del colaborador'}</span> <button class="btn alt" style="min-height:32px;padding:0 10px" data-doc="${s.id}">Acción</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Sin solicitudes todavía.</div>'}
   <div class="acts"><button class="btn alt" id="csv">Descargar registro (CSV para Excel)</button></div><div id="scanview"></div></section>`;
 }
 function vReglas(){
@@ -246,14 +253,24 @@ function vReglas(){
   <h3>Tipos</h3><ul><li>Vacaciones y permiso personal se descuentan del saldo.</li><li>Permiso con goce e incapacidad no se descuentan. La incapacidad exige el escaneo de la constancia. La ven el colaborador, Gerencia General, Controller y, en el caso de los visitadores, el Jefe de Visitadores.</li></ul>
   <h3>Asuetos 2027</h3><div class="row2"><div><b>Honduras</b><ul>${lista('Honduras')}</ul></div><div><b>El Salvador</b><ul>${lista('El Salvador')}</ul></div></div></section>`;
 }
+const FH=d=>new Date(d).toLocaleString('es-HN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Tegucigalpa'});
+const firmaDe=(s,actor,acc)=>[...s.acciones].reverse().find(x=>x.actor===actor&&x.accion===acc);
+const firmada=s=>s.acciones.some(a=>a.accion==='firmar');
+function bloqueFirma(nombre,rol,a){
+  return a?`<div class="esig"><div class="esig-t">Firmado electrónicamente</div><b>${esc(nombre)}</b><div>${esc(rol)}</div><div>${FH(a.fecha)}</div><div class="esig-c">Código ${esc(a.codigo||'')}</div></div>`
+          :`<div class="esig pend"><div class="esig-t">Pendiente de firma</div><b>${esc(nombre)}</b><div>${esc(rol)}</div></div>`;
+}
 function vDoc(){
   const s=D.solicitudes.find(x=>x.id===DOC);if(!s){DOC=null;return render()}
-  const fa=q=>{const a=[...s.acciones].reverse().find(x=>x.actor===q&&x.accion==='ok');return a?F(new Date(a.fecha)):''};
+  const rol=q=>q===s.ruta[s.ruta.length-1]?'Gerencia General':'Jefe de Visitadores';
+  const fe=firmaDe(s,s.profile_id,'firmar'),mio=s.profile_id===D.me.id;
   return `<section class="card"><div class="doc"><h3>CASA FERNE, S.A.<br>Departamento de Administración · Acción de personal</h3>
   <p><b>Folio:</b> ${s.folio} · <b>Fecha de solicitud:</b> ${F(new Date(s.creada))}</p>
   <p><b>Empleado:</b> ${esc(s.nombre)} · <b>País:</b> ${esc(s.pais)}<br><b>Movimiento:</b> ${TIPOS[s.tipo].t}<br><b>Vigencia:</b> del ${F(P(s.ini))} al ${F(P(s.fin))} (${s.dias} días)<br><b>Justificación:</b> ${esc(s.motivo||'—')}</p>
-  <div class="sig">${s.ruta.map(q=>`<div>${esc(nom(q))}<br>Aprobado ${fa(q)}</div>`).join('')}<div>Empleado</div></div></div>
-  <div class="acts"><button class="btn" onclick="window.print()">Imprimir</button><button class="btn alt" data-back="1">Volver</button></div></section>`;
+  <div class="sigs">${s.ruta.map(q=>bloqueFirma(nom(q),'Autoriza · '+rol(q),firmaDe(s,q,'ok'))).join('')}${bloqueFirma(s.nombre,'Colaborador · de conformidad',fe)}</div>
+  <p class="legal">Documento firmado electrónicamente. Cada firma se registró con el usuario y la contraseña personales del firmante en el sistema de Casa Ferne, S.A., que conserva la fecha, la hora y el código de verificación de cada una. No requiere firma física.</p></div>
+  ${mio&&!fe?`<div class="card noprint" style="margin-top:16px;max-width:760px"><label class="f"><input type="checkbox" id="acepto" style="width:auto;min-height:0"> Leí la acción de personal y la firmo de conformidad.</label><div class="acts"><button class="btn" id="firmar" data-id="${s.id}" disabled>Firmar electrónicamente</button></div></div>`:''}
+  <div class="acts"><button class="btn alt" onclick="window.print()">Imprimir o guardar PDF</button><button class="btn alt" data-back="1">Volver</button></div></section>`;
 }
 function render(){
   if(!D)return vLogin();
@@ -331,6 +348,7 @@ document.addEventListener('submit',async e=>{
 document.addEventListener('input',e=>{if(e.target.closest('#f')&&e.target.id!=='scan')live()});
 document.addEventListener('change',async e=>{
   const t=e.target;
+  if(t.id==='acepto'){const b=$('firmar');if(b)b.disabled=!t.checked;return}
   if(t.id==='scan'){const f=t.files[0];SCAN=f?{file:f,name:f.name}:null;live();return}
   if(t.id==='modo'){const r=await sb.rpc('vac_set_modo',{p_modo:t.value});if(r.error)toast(msg(r.error));else{toast('Unidad de conteo actualizada');await cargar()}return}
   if(t.closest('#f'))live();
@@ -351,6 +369,7 @@ document.addEventListener('click',async e=>{
     const r=await sb.rpc('vac_admin_empleado',{p_profile:id,p_fecha_ingreso:ing,p_gozados_inicial:goz,p_puesto:null});
     if(r.error)toast(msg(r.error));else{toast('Guardado');await cargar()}return}
   if(t.id==='csv')csv();
+  if(t.id==='firmar'){t.disabled=true;const r=await sb.rpc('vac_firmar',{p_id:t.dataset.id});if(r.error){toast(msg(r.error));t.disabled=false;return}toast('Acción de personal firmada');await cargar();return}
 });
 
 if(!window.supabase){$('app').innerHTML='<div class="empty">No se pudo cargar la conexión. Revisa tu internet y recarga.</div>'}
