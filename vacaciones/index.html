@@ -297,7 +297,9 @@ async function enviar(){
 async function decidir(id,a){
   const c=($('c-'+id)?.value||'').trim();
   if(a!=='ok'&&!c){$('c-'+id).focus();toast('Escribe el motivo');return}
-  const r=await sb.rpc('vac_decidir',{p_id:id,p_accion:a,p_comentario:c||null});
+  const s=D.solicitudes.find(x=>x.id===id);let cf=c;
+  if(a==='ok'&&s&&s.tipo==='vac'&&s.dias<15){const ac='Aprobado por acuerdo entre las partes (ley de Panamá).';cf=c?ac+' '+c:ac}
+  const r=await sb.rpc('vac_decidir',{p_id:id,p_accion:a,p_comentario:cf||null});
   if(r.error){toast(msg(r.error),6000);return}
   avisar(id);toast(a==='ok'?'Aprobada':a==='dev'?'Devuelta':'Rechazada');await cargar();
 }
