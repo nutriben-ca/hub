@@ -43,7 +43,7 @@ summary{cursor:pointer;font-size:14px;color:var(--accent);font-weight:600}
 .kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
 @media(max-width:560px){.kp{grid-template-columns:1fr}}
 .k{background:var(--soft);border-radius:10px;padding:12px}
-.k .l{font-size:13px;color:var(--ink2)}.k .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.k .l{font-size:13px;color:var(--ink2)}.k .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .alert{margin-top:10px;border-radius:8px;padding:10px 12px;font-size:14px;border-left:4px solid}
 .warn{background:var(--warm-soft);border-color:var(--warm)}.stop{background:var(--red-soft);border-color:var(--red)}.info{background:var(--soft);border-color:var(--muted)}
 .reset{border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:8px;padding:8px 12px;min-height:40px;font:inherit;font-size:14px;cursor:pointer}
@@ -112,13 +112,13 @@ table.t .c27{background:#eaf5f8;font-weight:700}
         <div class="kp">
           <div class="k"><div class="l">1 medida rasa rinde para</div><div class="v" id="o1"></div></div>
           <div class="k"><div class="l">Densidad</div><div class="v" id="o2"></div></div>
-          <div class="k"><div class="l">Proteína · osmolalidad</div><div class="v" id="o3"></div></div>
+          <div class="k"><div class="l">Proteína por oz · osmolalidad</div><div class="v" id="o3"></div></div>
         </div>
         <div id="alerts"></div>
         <table class="mini"><thead><tr><th>Leche materna</th><th>22 kcal/oz</th><th>24 kcal/oz</th><th>27 kcal/oz</th></tr></thead><tbody id="mini"></tbody></table>
-        <p class="base"><b>Dato base, no es una indicación:</b> Nutribén Bajo Peso preparado normal (1 medida rasa + 30 mL de agua) aporta 83 kcal/100 mL ≈ <b>24.9 kcal por cada 30 mL</b> (≈ 24.5 kcal/oz). Ficha técnica FLT/1149#1.</p>
+        <p class="base"><b>Dato base, no es una indicación:</b> Nutribén Bajo Peso preparado normal (1 medida rasa + 30 mL de agua) aporta 83 kcal/100 mL = <b>24.9 kcal/oz</b>. Ficha técnica FLT/1149#1.</p>
         <button class="btn-new" id="btnNueva" type="button">Nueva preparación</button>
-        <p class="foot">No se almacenan datos del paciente. Cifras de la tabla elaborada por médico nutriólogo, calculadas sobre leche materna madura de 20 kcal/oz y 314 mOsm/kg. Valores calculados, no analizados en laboratorio. Herramienta para profesionales de la salud.</p>
+        <p class="foot">No se almacenan datos del paciente. Cifras de la tabla elaborada por médico nutriólogo, calculadas con 1 oz = 30 mL, sobre leche materna madura de 20 kcal/oz y 314 mOsm/kg. Valores calculados, no analizados en laboratorio. Herramienta para profesionales de la salud.</p>
       </div>
     </div>
   </section>
@@ -131,14 +131,14 @@ table.t .c27{background:#eaf5f8;font-weight:700}
         <h3>Gramos de Nutribén® Bajo Peso para agregar a la leche materna<small>Báscula digital de 0.1 g · agregue el polvo a la leche ya medida</small></h3>
         <div class="scroll"><table class="t">
           <thead><tr><th>Leche materna</th>
-            <th><span class="box"></span>22 kcal/oz<br><span class="sub">(74 kcal/100 mL)</span></th>
-            <th><span class="box"></span>24 kcal/oz<br><span class="sub">(81 kcal/100 mL)</span></th>
-            <th class="c27"><span class="box"></span>27 kcal/oz*<br><span class="sub">(91 kcal/100 mL)</span></th></tr></thead>
+            <th><span class="box"></span>22 kcal/oz</th>
+            <th><span class="box"></span>24 kcal/oz</th>
+            <th class="c27"><span class="box"></span>27 kcal/oz*</th></tr></thead>
           <tbody id="t1"></tbody><tbody id="t1b"></tbody>
         </table></div>
         <div class="notes">
-          <p>* 27 kcal/oz supera la densidad de Nutribén® Bajo Peso preparado normal (≈ 24.5 kcal/oz): usar solo por indicación médica expresa y vigilar hidratación (pañales, orina) y tolerancia. Todo el uso del producto es bajo supervisión médica.</p>
-          <p>Calculado sobre leche materna madura de 20 kcal/oz, 0.3 g de proteína/oz y 314 mOsm/kg; la leche de cada madre varía. Límite de seguridad: 450 mOsm/kg. Nutribén® Bajo Peso no es un fortificador de leche humana. Dato base, no es una indicación: Nutribén® Bajo Peso preparado normal (1 medida rasa + 30 mL de agua) = 83 kcal/100 mL ≈ 24.9 kcal por cada 30 mL (≈ 24.5 kcal/oz), ficha técnica FLT/1149#1. Valores calculados, no analizados en laboratorio.</p>
+          <p>* 27 kcal/oz supera la densidad de Nutribén® Bajo Peso preparado normal (24.9 kcal/oz): usar solo por indicación médica expresa y vigilar hidratación (pañales, orina) y tolerancia. Todo el uso del producto es bajo supervisión médica.</p>
+          <p>Calculado con 1 oz = 30 mL, sobre leche materna madura de 20 kcal/oz, 0.3 g de proteína/oz y 314 mOsm/kg; la leche de cada madre varía. Límite de seguridad: 450 mOsm/kg. Nutribén® Bajo Peso no es un fortificador de leche humana. Dato base, no es una indicación: Nutribén® Bajo Peso preparado normal (1 medida rasa + 30 mL de agua) = 83 kcal/100 mL = 24.9 kcal/oz, ficha técnica FLT/1149#1. Valores calculados, no analizados en laboratorio.</p>
         </div>
       </div>
       <div class="blk">
@@ -170,13 +170,13 @@ table.t .c27{background:#eaf5f8;font-weight:700}
 </div>
 <script>
 {
-const $=id=>document.getElementById(id),OZ=29.5735;
-const f1=x=>x.toLocaleString('es',{minimumFractionDigits:1,maximumFractionDigits:1});
-const f2=x=>x.toLocaleString('es',{minimumFractionDigits:2,maximumFractionDigits:2});
+const $=id=>document.getElementById(id),OZ=30;
+const f1=x=>x.toFixed(1);
+const f2=x=>x.toFixed(2);
 // Cifras del PDF del médico nutriólogo
-const D={22:{g:0.5,scoop:12.5,prot:0.38,dens:0.73,osm:314},
-         24:{g:1.0,scoop:6.5,prot:0.47,dens:0.80,osm:338},
-         27:{g:1.5,scoop:3.5,prot:0.56,dens:0.90,osm:373}};
+const D={22:{g:0.5,scoop:12.5,prot:0.38,dens:73,osm:314},
+         24:{g:1.0,scoop:6.5,prot:0.47,dens:80,osm:338},
+         27:{g:1.5,scoop:3.5,prot:0.56,dens:90,osm:373}};
 const Ks=[22,24,27];
 function calc(){
   const K=+$('k').value,Voz=+$('v').value,d=D[K],A=$('alerts');A.innerHTML='';
@@ -184,7 +184,7 @@ function calc(){
     $('og').textContent='—';
     $('ogs').textContent=!d&&!(Voz>0)?'Elige las calorías indicadas y las onzas de leche materna.':!d?'Elige las calorías indicadas.':'Indica las onzas de leche materna.';
     ['o1','o2','o3'].forEach(i=>$(i).textContent='—');
-    if(d){$('o1').textContent=f1(d.scoop)+' oz';$('o2').textContent=f2(d.dens)+' kcal/mL';$('o3').textContent=`${f2(d.prot)} g · ${d.osm}`}
+    if(d){$('o1').textContent=f1(d.scoop)+' oz';$('o2').textContent=d.dens+' kcal/100 mL';$('o3').innerHTML=`${f2(d.prot)} g<br>${d.osm} mOsm/kg`}
     $('mini').innerHTML=[1,2,3,4].map(o=>`<tr><td>${o} oz</td>${Ks.map(k=>`<td class="${k==K?'on':''}">${f1(D[k].g*o)} g</td>`).join('')}</tr>`).join('');
     return}
   const add=(c,t)=>{A.insertAdjacentHTML('beforeend',`<div class="alert ${c}"></div>`);A.lastChild.textContent=t};
@@ -192,17 +192,17 @@ function calc(){
   $('og').textContent=f1(g)+' g';
   $('ogs').textContent=`para ${f1(Voz)} oz de leche materna → ${K} kcal/oz (≈ ${f1(g/5.7)} medidas)`;
   $('o1').textContent=f1(d.scoop)+' oz';
-  $('o2').textContent=f2(d.dens)+' kcal/mL';
-  $('o3').textContent=`${f2(d.prot)} g · ${d.osm}`;
+  $('o2').textContent=d.dens+' kcal/100 mL';
+  $('o3').innerHTML=`${f2(d.prot)} g<br>${d.osm} mOsm/kg`;
   add('info','Supone leche materna madura de 20 kcal/oz. Nutribén Bajo Peso no es un fortificador de leche humana.');
-  if(g<2)add('warn',`Pesar ${f1(g)} g exige báscula de 0,1 g. Sin báscula: 1 medida rasa en ${f1(d.scoop)} oz de leche materna.`);
-  if(K>24)add('warn','27 kcal/oz supera la densidad de Nutribén Bajo Peso preparado normal (≈ 24.5 kcal/oz): solo por indicación médica expresa. Vigilar hidratación y tolerancia.');
+  if(g<2)add('warn',`Pesar ${f1(g)} g exige báscula de 0.1 g. Sin báscula: 1 medida rasa en ${f1(d.scoop)} oz de leche materna.`);
+  if(K>24)add('warn','27 kcal/oz supera la densidad de Nutribén Bajo Peso preparado normal (24.9 kcal/oz): solo por indicación médica expresa. Vigilar hidratación y tolerancia.');
   $('mini').innerHTML=[1,2,3,4].map(o=>`<tr><td>${o} oz</td>${Ks.map(k=>`<td class="${k==K?'on':''}">${f1(D[k].g*o)} g</td>`).join('')}</tr>`).join('');
 }
 function build(){
   $('t1').innerHTML=[1,2,3,4].map(o=>`<tr><td><b>${o} oz</b> <span class="sub">(${o*30} mL)</span></td>${Ks.map(K=>`<td class="${K==27?'c27':''}">${f1(D[K].g*o)} g</td>`).join('')}</tr>`).join('');
   const r=(lab,fn)=>`<tr><td class="sub" style="font-size:9pt">${lab}</td>${Ks.map(K=>`<td class="${K==27?'c27':''}" style="font-size:9.5pt;font-weight:400">${fn(D[K])}</td>`).join('')}</tr>`;
-  $('t1b').innerHTML=r('Proteína por oz',d=>f2(d.prot)+' g')+r('Densidad calórica',d=>f2(d.dens)+' kcal/mL')+r('Osmolalidad',d=>d.osm+' mOsm/kg');
+  $('t1b').innerHTML=r('Proteína por oz',d=>f2(d.prot)+' g')+r('Densidad calórica',d=>d.dens+' kcal/100 mL')+r('Osmolalidad',d=>d.osm+' mOsm/kg');
   $('t2').innerHTML=Ks.map(K=>{const c=K==27?'c27':'';return `<tr><td class="${c}"><span class="box"></span>${K} kcal/oz${K>24?'*':''}</td><td class="${c}">1 medida rasa</td><td class="${c}">${f1(D[K].scoop)} oz de leche materna <span class="sub">(≈ ${Math.round(D[K].scoop*30)} mL)</span></td></tr>`}).join('');
 }
 const sync=()=>{document.querySelectorAll('#kseg button').forEach(b=>b.classList.toggle('on',+b.dataset.k==+$('k').value));document.querySelectorAll('#vseg button').forEach(b=>b.classList.toggle('on',+b.dataset.v==+$('v').value))};
