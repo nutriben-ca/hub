@@ -134,7 +134,7 @@ function steps(s){
     return `<span class="st ${done?'done':now?'now':''}">${i+1}. ${esc(corto(nom(q)))}${done?' ✓':(a&&!now&&s.estado!=='pend'&&a.accion!=='ok'?(a.accion==='no'?' ✕':' ↺'):'')}</span>`}).join('')}</div>`;
 }
 const coments=s=>s.acciones.filter(a=>a.comentario).map(a=>`<div class="meta">${esc(corto(nom(a.actor)))}: “${esc(a.comentario)}”</div>`).join('');
-const scanBox=s=>s.scan_path?`<div class="scan" data-path="${esc(s.scan_path)}"><button class="btn alt" data-verscan="${esc(s.scan_path)}">Ver incapacidad adjunta</button></div>`:(s.tiene_scan?'<div class="meta">Constancia adjunta (visible para Gerencia y Controller)</div>':'');
+const scanBox=s=>s.scan_path?`<div class="scan" data-path="${esc(s.scan_path)}"><button class="btn alt" data-verscan="${esc(s.scan_path)}">Ver incapacidad adjunta</button></div>`:(s.tiene_scan?'<div class="meta">Constancia adjunta</div>':'');
 
 function alertas(s,pais,saldo,ingreso){
   const L=[],n=dias(s.ini,s.fin,pais,D.modo);
@@ -244,7 +244,7 @@ function vReglas(){
   <h3>Conteo de días</h3><p>${gg?`<label for="modo" class="f">Unidad de conteo (solo Gerencia General)</label><select id="modo" style="max-width:420px">${Object.entries(MODOS).map(([k,v])=>`<option value="${k}" ${D.modo===k?'selected':''}>${v[0].toUpperCase()+v.slice(1)}</option>`).join('')}</select>`:`Se cuentan <b>${MODOS[D.modo]}</b>.`}</p>
   <p class="meta">Calendario sin asuetos: los fines de semana cuentan y los asuetos del país del colaborador no. Una solicitud guarda los días con que se envió.</p>
   <h3>Aprobaciones</h3><ul><li>Visitadores: Jefe de Visitadores y luego Gerencia General.</li><li>Controller y Jefe de Visitadores: solo Gerencia General.</li><li>Devolver o rechazar requiere comentario; la solicitud devuelta se corrige y se reenvía.</li></ul>
-  <h3>Tipos</h3><ul><li>Vacaciones y permiso personal se descuentan del saldo.</li><li>Permiso con goce e incapacidad no se descuentan. La incapacidad exige el escaneo de la constancia, que solo ven el colaborador, Gerencia General y Controller.</li></ul>
+  <h3>Tipos</h3><ul><li>Vacaciones y permiso personal se descuentan del saldo.</li><li>Permiso con goce e incapacidad no se descuentan. La incapacidad exige el escaneo de la constancia. La ven el colaborador, Gerencia General, Controller y, en el caso de los visitadores, el Jefe de Visitadores.</li></ul>
   <h3>Asuetos 2027</h3><div class="row2"><div><b>Honduras</b><ul>${lista('Honduras')}</ul></div><div><b>El Salvador</b><ul>${lista('El Salvador')}</ul></div></div></section>`;
 }
 function vDoc(){
