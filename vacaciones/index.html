@@ -144,7 +144,6 @@ function alertas(s,pais,saldo,ingreso){
   if(TIPOS[s.tipo].d&&saldo&&saldo.sin_ingreso)L.push(['stop','Falta la fecha de ingreso; Administración debe registrarla.']);
   if(s.tipo==='inc'&&!s.scan)L.push(['stop','Adjunta el escaneo o la foto de la incapacidad.']);
   if(saldo&&saldo.antiguedad<330&&s.tipo==='vac')L.push(['warn','Aún no cumple 11 meses: solo el proporcional por acuerdo con la empresa.']);
-  if(s.tipo==='vac'&&n<15)L.push(['info','Ley panameña: las vacaciones se gozan sin interrupción; tramos menores a 15 días requieren acuerdo.']);
   const ant=Math.round((P(s.ini)-P(s.creada||iso(HOY)))/864e5);
   if(ant<7&&s.tipo!=='inc')L.push(['warn',`Solicitada con ${Math.max(ant,0)} días de anticipación (política: 7 o más).`]);
   const cru=(D.solicitudes||[]).filter(o=>o.id!==s.id&&o.profile_id!==s.profile_id&&['pend','ok'].includes(o.estado)&&o.pais===pais&&!(P(o.fin)<P(s.ini)||P(o.ini)>P(s.fin)));
