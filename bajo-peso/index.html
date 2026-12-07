@@ -137,7 +137,7 @@ table.t .c27{background:#eaf5f8;font-weight:700}
           <tbody id="t1"></tbody><tbody id="t1b"></tbody>
         </table></div>
         <div class="notes">
-          <p>* Más de 24 kcal/oz solo bajo indicación médica; vigilar hidratación (pañales, orina) y tolerancia.</p>
+          <p>* 27 kcal/oz supera la densidad de Nutribén® Bajo Peso preparado normal (≈ 24.5 kcal/oz): usar solo por indicación médica expresa y vigilar hidratación (pañales, orina) y tolerancia. Todo el uso del producto es bajo supervisión médica.</p>
           <p>Calculado sobre leche materna madura de 20 kcal/oz, 0.3 g de proteína/oz y 314 mOsm/kg; la leche de cada madre varía. Límite de seguridad: 450 mOsm/kg. Nutribén® Bajo Peso no es un fortificador de leche humana. Dato base, no es una indicación: Nutribén® Bajo Peso preparado normal (1 medida rasa + 30 mL de agua) = 83 kcal/100 mL ≈ 24.9 kcal por cada 30 mL (≈ 24.5 kcal/oz), ficha técnica FLT/1149#1. Valores calculados, no analizados en laboratorio.</p>
         </div>
       </div>
@@ -196,7 +196,7 @@ function calc(){
   $('o3').textContent=`${f2(d.prot)} g · ${d.osm}`;
   add('info','Supone leche materna madura de 20 kcal/oz. Nutribén Bajo Peso no es un fortificador de leche humana.');
   if(g<2)add('warn',`Pesar ${f1(g)} g exige báscula de 0,1 g. Sin báscula: 1 medida rasa en ${f1(d.scoop)} oz de leche materna.`);
-  if(K>24)add('warn','Más de 24 kcal/oz: solo bajo indicación médica. Vigilar hidratación y tolerancia.');
+  if(K>24)add('warn','27 kcal/oz supera la densidad de Nutribén Bajo Peso preparado normal (≈ 24.5 kcal/oz): solo por indicación médica expresa. Vigilar hidratación y tolerancia.');
   $('mini').innerHTML=[1,2,3,4].map(o=>`<tr><td>${o} oz</td>${Ks.map(k=>`<td class="${k==K?'on':''}">${f1(D[k].g*o)} g</td>`).join('')}</tr>`).join('');
 }
 function build(){
