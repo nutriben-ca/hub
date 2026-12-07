@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vacaciones · Casa Ferne</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7fc,#0a1330);--card:light-dark(#fff,#111d44);--ink:light-dark(#0d1838,#e8eeff);--mut:light-dark(#5a6688,#9fb0dd);--line:light-dark(#dbe3f3,#24336a);--navy:#0033A1;--sky:#00A0DF;--org:#FAA334;--ok:#1f9d6b;--bad:#d4405a;--soft:light-dark(#e6effc,#18275a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Nunito,system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+button,select,input,textarea{font:inherit;font-size:16px}
+button{cursor:pointer}:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.scroll{overflow-x:auto}
+.top{background:var(--navy);color:#fff;padding:18px 0 0}
+.top .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.brand small{display:block;color:#bcd2ff;font-size:14px}
+.brand h1{font-size:clamp(28px,4vw,40px);font-weight:900}
+.who{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:#dfe9ff;font-size:15px}
+.who button{min-height:40px;border-radius:10px;border:1px solid #6c8cc7;background:transparent;color:#fff;padding:0 14px;font-weight:700}
+.tabs{display:flex;gap:4px;margin-top:16px;overflow-x:auto}
+.tabs button{flex:none;min-height:46px;padding:0 18px;border:0;border-radius:12px 12px 0 0;background:transparent;color:#cfe0ff;font-weight:700}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tabs .n{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:11px;background:var(--org);color:#3a2200;font-size:13px}
+main{padding:20px 0 60px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,2.4vw,28px)}
+.card+.card{margin-top:20px}
+.card h2{font-size:24px;margin-bottom:12px}
+.bal{background:linear-gradient(160deg,var(--navy),#1d4fc0 70%,var(--sky));color:#fff;border:0}
+.bal .big{font:900 clamp(56px,9vw,88px)/1 Nunito,sans-serif;margin-top:18px}
+.bal .big small{font-size:22px;font-weight:800;margin-left:6px}
+.bal dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:18px 0 0;font-size:15px}
+.bal dt{color:#cfe0ff}.bal dd{margin:0;text-align:right;font-weight:700;white-space:nowrap}
+.flag{margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.14);font-size:14px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:480px){.row2{grid-template-columns:1fr}}
+label.f{display:block;font-size:14px;font-weight:700;margin:12px 0 4px}
+input,select,textarea{width:100%;min-height:46px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+textarea{min-height:80px}
+.count{display:flex;gap:16px;flex-wrap:wrap;align-items:baseline;margin:16px 0 4px;padding:14px 16px;border-radius:14px;background:var(--soft)}
+.count b{font:900 34px/1 Nunito,sans-serif;color:var(--navy)}
+@media(prefers-color-scheme:dark){.count b{color:#8cc8ed}}
+.warn{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px}
+.warn li{padding:8px 12px;border-radius:10px;font-size:14px;border-left:4px solid var(--org);background:light-dark(#fff6e8,#2b2410)}
+.warn li.stop{border-color:var(--bad);background:light-dark(#fdecef,#2e1420)}
+.warn li.info{border-color:var(--sky);background:light-dark(#e8f6fd,#10283a)}
+.btn{min-height:46px;padding:0 20px;border-radius:12px;border:0;background:var(--navy);color:#fff;font-weight:800}
+.btn.alt{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.ok{background:var(--ok)}.btn.no{background:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.meta{color:var(--mut);font-size:14px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:700}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td input{min-height:40px;padding:4px 8px}
+.pill{display:inline-block;padding:2px 10px;border-radius:20px;font-size:13px;font-weight:700;white-space:nowrap}
+.p-pend{background:light-dark(#fff1d9,#3a2a0c);color:light-dark(#8a5200,#ffc56b)}
+.p-ok{background:light-dark(#dff5ec,#0f3326);color:light-dark(#11704b,#7fe0b5)}
+.p-no{background:light-dark(#fde3e8,#3a1420);color:light-dark(#a3223b,#ff9fb1)}
+.p-dev{background:light-dark(#e3ecff,#1a2a5c);color:light-dark(#21479c,#a9c3ff)}
+.p-can{background:var(--soft);color:var(--mut)}
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.st{font-size:13px;padding:4px 10px;border-radius:8px;border:1px dashed var(--line)}
+.st.done{border:1px solid var(--ok);color:var(--ok)}.st.now{border:1px solid var(--org);color:light-dark(#8a5200,#ffc56b);font-weight:700}
+.req{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.req h3{font-size:19px}
+.empty{padding:28px;text-align:center;color:var(--mut)}
+.scanimg{max-width:min(320px,100%);border-radius:8px;border:1px solid var(--line);margin-top:8px;display:block}
+.doc{border:2px solid var(--navy);border-radius:6px;padding:22px;background:#fff;color:#0d1838;font-size:14px;max-width:760px}
+.doc h3{text-align:center;color:var(--navy);margin-bottom:14px}
+.sig{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;margin-top:40px;text-align:center;font-size:12px}
+.sig div{border-top:1px solid #0d1838;padding-top:4px}
+.rules h3{font-size:18px;margin:18px 0 6px}.rules p,.rules li{max-width:72ch}
+.login{max-width:420px;margin:30px auto}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0d1838;color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;max-width:90vw;display:none;z-index:9}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:8.5em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;color:var(--mut);font-size:12px}.stack td:empty{display:none}}
+@media print{.top,.acts,#toast{display:none!important}body{background:#fff}.card{border:0;padding:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><small>Hub Nutribén · Casa Ferne, S.A.</small><h1>Vacaciones y permisos</h1></div>
+    <div class="who" id="who"></div>
+  </div>
+  <div class="wrap"><nav class="tabs" role="tablist" id="tabs"></nav></div>
+</header>
+<main class="wrap" id="app"><div class="empty">Cargando…</div></main>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SB_URL='https://lzljnszgqjxxufpkcolv.supabase.co';
+const SB_KEY='sb_publishable_U3BePGKe_qc4uBbHuL4_OA_8jbY0iMJ';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P=s=>{const[y,m,d]=String(s).slice(0,10).split('-').map(Number);return new Date(y,m-1,d)};
+const F=d=>d.toLocaleDateString('es-HN',{day:'numeric',month:'short',year:'numeric'});
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const HOY=new Date();HOY.setHours(0,0,0,0);
+const TIPOS={vac:{t:'Vacaciones',d:true},ppc:{t:'Permiso personal (con cargo a vacaciones)',d:true},pcg:{t:'Permiso con goce (no descuenta)',d:false},inc:{t:'Incapacidad (requiere constancia, no descuenta)',d:false}};
+const MODOS={calf:'días calendario sin asuetos',cal:'días calendario',hab:'días hábiles'};
+const APROB=['gerente_general','gerente_distrito','jefe_visitador'];
+const ADMIN=['gerente_general','controller'];
+let sb=null,D=null,TAB=null,EDIT=null,SCAN=null,DOC=null,BUSY=false;
+const toast=(t,ms=3500)=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>e.style.display='none',ms)};
+const msg=e=>String(e?.message||e||'Error').replace(/^.*?ERROR:\s*/,'');
+
+/* conteo igual al del servidor (el servidor manda) */
+const asu=pais=>(D.asuetos||[]).filter(a=>a.pais===pais).map(a=>a.fecha);
+function dias(a,b,pais,modo){const A=asu(pais);let n=0;for(let d=P(a);d<=P(b);d.setDate(d.getDate()+1)){const s=iso(d);if((modo==='calf'||modo==='hab')&&A.includes(s))continue;if(modo==='hab'&&(d.getDay()===0||d.getDay()===6))continue;n++}return n}
+const nom=id=>(D.aprobadores||{})[id]||'—';
+const corto=n=>{const p=String(n||'').split(' ');return p.length>2?p[0]+' '+p[p.length-1]:n};
+
+function est(s){
+  if(s.estado==='ok')return '<span class="pill p-ok">Aprobada</span>';
+  if(s.estado==='no')return '<span class="pill p-no">Rechazada</span>';
+  if(s.estado==='dev')return '<span class="pill p-dev">Devuelta para corregir</span>';
+  if(s.estado==='cancelada')return '<span class="pill p-can">Cancelada</span>';
+  return `<span class="pill p-pend">Pendiente · ${esc(corto(nom(s.ruta[s.paso])))}</span>`;
+}
+function steps(s){
+  return `<div class="steps">${s.ruta.map((q,i)=>{const a=[...s.acciones].reverse().find(x=>x.actor===q&&['ok','no','dev'].includes(x.accion));
+    const done=i<s.paso||(s.estado==='ok');const now=s.estado==='pend'&&s.paso===i;
+    return `<span class="st ${done?'done':now?'now':''}">${i+1}. ${esc(corto(nom(q)))}${done?' ✓':(a&&!now&&s.estado!=='pend'&&a.accion!=='ok'?(a.accion==='no'?' ✕':' ↺'):'')}</span>`}).join('')}</div>`;
+}
+const coments=s=>s.acciones.filter(a=>a.comentario).map(a=>`<div class="meta">${esc(corto(nom(a.actor)))}: “${esc(a.comentario)}”</div>`).join('');
+const scanBox=s=>s.scan_path?`<div class="scan" data-path="${esc(s.scan_path)}"><button class="btn alt" data-verscan="${esc(s.scan_path)}">Ver incapacidad adjunta</button></div>`:(s.tiene_scan?'<div class="meta">Constancia adjunta (visible para Gerencia y Controller)</div>':'');
+
+function alertas(s,pais,saldo,ingreso){
+  const L=[],n=dias(s.ini,s.fin,pais,D.modo);
+  if(P(s.fin)<P(s.ini))L.push(['stop','La fecha final es anterior a la inicial.']);
+  if(n<1)L.push(['stop','El rango no tiene días que contar.']);
+  if(TIPOS[s.tipo].d&&saldo&&!saldo.sin_ingreso&&n>saldo.libre)L.push(['stop',`Pide ${n} días y hay ${saldo.libre} libres.`]);
+  if(TIPOS[s.tipo].d&&saldo&&saldo.sin_ingreso)L.push(['stop','Falta la fecha de ingreso; Administración debe registrarla.']);
+  if(s.tipo==='inc'&&!s.scan)L.push(['stop','Adjunta el escaneo o la foto de la incapacidad.']);
+  if(saldo&&saldo.antiguedad<330&&s.tipo==='vac')L.push(['warn','Aún no cumple 11 meses: solo el proporcional por acuerdo con la empresa.']);
+  if(s.tipo==='vac'&&n<15)L.push(['info','Ley panameña: las vacaciones se gozan sin interrupción; tramos menores a 15 días requieren acuerdo.']);
+  const ant=Math.round((P(s.ini)-P(s.creada||iso(HOY)))/864e5);
+  if(ant<7&&s.tipo!=='inc')L.push(['warn',`Solicitada con ${Math.max(ant,0)} días de anticipación (política: 7 o más).`]);
+  const cru=(D.solicitudes||[]).filter(o=>o.id!==s.id&&o.profile_id!==s.profile_id&&['pend','ok'].includes(o.estado)&&o.pais===pais&&!(P(o.fin)<P(s.ini)||P(o.ini)>P(s.fin)));
+  if(cru.length)L.push(['warn','Se cruza con: '+cru.map(o=>`${corto(o.nombre)} (${F(P(o.ini))}–${F(P(o.fin))})`).join(', ')+'.']);
+  if(pais==='El Salvador'&&s.tipo==='vac')L.push(['info','El Salvador (Código de Trabajo, art. 177): prima del 30 % sobre 15 días. Coordinar con planilla.']);
+  return L;
+}
+const W=L=>L.length?`<ul class="warn">${L.map(([k,t])=>`<li class="${k}">${esc(t)}</li>`).join('')}</ul>`:'';
+
+/* ---------- vistas ---------- */
+function vLogin(){
+  $('who').innerHTML='';$('tabs').innerHTML='';
+  $('app').innerHTML=`<section class="card login"><h2>Ingresar</h2><p class="meta">Usa la misma cuenta de la app de Gastos.</p>
+  <form id="lg"><label class="f" for="lg-em">Correo</label><input id="lg-em" type="email" autocomplete="username" required>
+  <label class="f" for="lg-pw">Contraseña</label><input id="lg-pw" type="password" autocomplete="current-password" required>
+  <div class="acts"><button class="btn" id="lg-b">Ingresar</button><a class="meta" href="https://nutriben-ca.github.io/gastos/">¿Olvidaste tu contraseña? Recupérala en Gastos</a></div></form></section>`;
+}
+function tabs(){
+  const r=D.me.role,mine=(D.solicitudes||[]).filter(s=>s.estado==='pend'&&s.ruta[s.paso]===D.me.id).length,T=[];
+  if(D.me.ficha&&r!=='gerente_general')T.push(['mia','Mi solicitud']);
+  if(APROB.includes(r))T.push(['aprob',`Aprobaciones${mine?`<span class="n">${mine}</span>`:''}`]);
+  if(ADMIN.includes(r))T.push(['equipo','Saldos del equipo']);
+  T.push(['reglas','Reglas']);
+  if(!T.find(t=>t[0]===TAB))TAB=(mine&&T.find(t=>t[0]==='aprob'))?'aprob':T[0][0];
+  $('tabs').innerHTML=T.map(([k,t])=>`<button role="tab" data-t="${k}" aria-selected="${k===TAB}">${t}</button>`).join('');
+  $('who').innerHTML=`<span>${esc(corto(D.me.nombre))}</span><button id="out">Salir</button>`;
+}
+function vMia(){
+  const b=D.saldo||{},mias=D.solicitudes.filter(s=>s.profile_id===D.me.id).sort((a,c)=>String(c.creada).localeCompare(String(a.creada)));
+  const ed=EDIT&&mias.find(s=>s.id===EDIT);
+  return `<div class="grid">
+  <section class="card bal"><h2>${esc(D.me.nombre)}</h2><div class="meta" style="color:#cfe0ff">${esc(D.me.puesto||'')} · ${esc(D.me.pais)}</div>
+   ${b.sin_ingreso?'<div class="flag">Falta tu fecha de ingreso. Administración debe registrarla para calcular tu saldo.</div>':
+   `<div class="big">${b.libre}<small>días libres</small></div>
+   <dl><dt>Ganados desde ${F(P(D.me.ingreso))}</dt><dd>${b.devengado}</dd><dt>Gozados y aprobados</dt><dd>− ${b.gozados}</dd><dt>En trámite</dt><dd>− ${b.pendientes}</dd></dl>
+   ${b.disponible>60?`<div class="flag">Tienes más de dos períodos acumulados (${b.disponible} días). La ley permite acumular solo dos; conviene programar vacaciones.</div>`:''}`}
+  </section>
+  <section class="card"><h2>${ed?'Corregir solicitud':'Nueva solicitud'}</h2>
+   <form id="f">
+    <label class="f" for="tipo">Tipo</label><select id="tipo">${Object.entries(TIPOS).map(([k,v])=>`<option value="${k}" ${ed&&ed.tipo===k?'selected':''}>${v.t}</option>`).join('')}</select>
+    <div class="row2"><div><label class="f" for="ini">Desde</label><input type="date" id="ini" required value="${ed?ed.ini:''}"></div><div><label class="f" for="fin">Hasta</label><input type="date" id="fin" required value="${ed?ed.fin:''}"></div></div>
+    <label class="f" for="mot">Motivo</label><textarea id="mot" maxlength="500" placeholder="Ej.: vacaciones de fin de año">${ed?esc(ed.motivo):''}</textarea>
+    <div id="adj" hidden><label class="f" for="scan">Escaneo o foto de la incapacidad (obligatorio)</label><input type="file" id="scan" accept="image/*,application/pdf"><div id="scanv" class="meta"></div></div>
+    <div id="live"></div>
+    <div class="acts"><button class="btn" id="env">${ed?'Reenviar':'Enviar solicitud'}</button>${ed?'<button type="button" class="btn alt" id="canc-ed">Cancelar corrección</button>':''}</div>
+    <p class="meta">Ruta de aprobación: ${['controller','gerente_distrito','jefe_visitador'].includes(D.me.role)?'Gerencia General':'Jefe de Visitadores → Gerencia General'}</p>
+   </form>
+  </section></div>
+  <section class="card"><h2>Mis solicitudes</h2>${mias.length?mias.map(s=>`<div class="req"><h3>${TIPOS[s.tipo].t}</h3>
+   <div class="meta">${F(P(s.ini))} – ${F(P(s.fin))} · ${s.dias} días${s.motivo?' · '+esc(s.motivo):''}</div>${steps(s)}${est(s)}${coments(s)}${scanBox(s)}
+   <div class="acts">${s.estado==='dev'?`<button class="btn alt" data-edit="${s.id}">Corregir y reenviar</button>`:''}${['pend','dev'].includes(s.estado)?`<button class="btn alt" data-cancel="${s.id}">Cancelar solicitud</button>`:''}${s.estado==='ok'?`<button class="btn alt" data-doc="${s.id}">Acción de personal</button>`:''}</div></div>`).join(''):'<div class="empty">Aún no tienes solicitudes.</div>'}</section>`;
+}
+function live(){
+  if(!$('ini'))return;
+  const s={id:EDIT||'_',profile_id:D.me.id,tipo:$('tipo').value,ini:$('ini').value,fin:$('fin').value||$('ini').value,creada:iso(HOY),scan:SCAN};
+  $('adj').hidden=s.tipo!=='inc';$('scanv').textContent=SCAN?('Adjunto: '+SCAN.name):'';
+  if(!s.ini){$('live').innerHTML='';$('env').disabled=true;return}
+  const n=dias(s.ini,s.fin,D.me.pais,D.modo),otros=Object.keys(MODOS).filter(m=>m!==D.modo).map(m=>`${dias(s.ini,s.fin,D.me.pais,m)} ${MODOS[m]}`).join(' · ');
+  const en=(D.asuetos||[]).filter(a=>a.pais===D.me.pais&&a.fecha>=s.ini&&a.fecha<=s.fin);
+  let saldo=D.saldo;if(EDIT&&saldo&&!saldo.sin_ingreso){const o=D.solicitudes.find(x=>x.id===EDIT);if(o&&TIPOS[o.tipo].d)saldo={...saldo,libre:saldo.libre+o.dias}}
+  const L=alertas(s,D.me.pais,saldo);
+  $('live').innerHTML=`<div class="count"><span><b>${n}</b> ${MODOS[D.modo]}</span><span class="meta">${en.length?'Asuetos: '+en.map(a=>esc(a.nombre)+' ('+F(P(a.fecha))+')').join(', ')+' · ':''}(${otros}) · ${TIPOS[s.tipo].d?'se descuentan del saldo':'no se descuentan'}</span></div>${W(L)}`;
+  $('env').disabled=BUSY||L.some(x=>x[0]==='stop');
+}
+function vAprob(){
+  const mine=D.solicitudes.filter(s=>s.estado==='pend'&&s.ruta[s.paso]===D.me.id);
+  const otras=D.solicitudes.filter(s=>s.estado==='pend'&&!mine.includes(s)&&s.profile_id!==D.me.id);
+  const card=(s,act)=>`<div class="req"><h3>${esc(s.nombre)}</h3>
+   <div class="meta">${TIPOS[s.tipo].t} · ${F(P(s.ini))} – ${F(P(s.fin))} · <b>${s.dias} días</b>${s.saldo&&!s.saldo.sin_ingreso&&TIPOS[s.tipo].d?` · saldo ${s.saldo.disponible}, quedarían ${s.saldo.disponible-s.dias}`:''} · solicitada ${F(new Date(s.creada))}</div>
+   ${s.motivo?`<div>${esc(s.motivo)}</div>`:''}${steps(s)}${coments(s)}${scanBox(s)}${W(alertas({...s,creada:iso(new Date(s.creada)),scan:s.tiene_scan},s.pais,s.saldo).filter(x=>x[0]!=='stop'))}
+   ${act?`<label class="f" for="c-${s.id}">Comentario (obligatorio para devolver o rechazar)</label><input id="c-${s.id}" maxlength="500">
+   <div class="acts"><button class="btn ok" data-a="ok" data-s="${s.id}">Aprobar</button><button class="btn alt" data-a="dev" data-s="${s.id}">Devolver para corregir</button><button class="btn no" data-a="no" data-s="${s.id}">Rechazar</button></div>`:est(s)}</div>`;
+  const prox=D.solicitudes.filter(s=>s.estado==='ok'&&P(s.fin)>=HOY&&s.profile_id!==D.me.id).sort((a,b)=>a.ini.localeCompare(b.ini));
+  return `<section class="card"><h2>Esperan tu aprobación</h2>${mine.length?mine.map(s=>card(s,true)).join(''):'<div class="empty">No tienes solicitudes pendientes.</div>'}</section>
+  ${D.me.role==='gerente_general'&&otras.length?`<section class="card"><h2>En trámite con el jefe de visitadores</h2>${otras.map(s=>card(s,false)).join('')}</section>`:''}
+  <section class="card"><h2>Próximas ausencias aprobadas</h2>${prox.length?`<div class="scroll"><table class="stack"><thead><tr><th>Colaborador</th><th>País</th><th>Tipo</th><th class="n">Desde</th><th class="n">Hasta</th><th class="n">Días</th></tr></thead><tbody>${prox.map(s=>`<tr><td>${esc(s.nombre)}</td><td>${esc(s.pais)}</td><td>${TIPOS[s.tipo].t}</td><td class="n">${F(P(s.ini))}</td><td class="n">${F(P(s.fin))}</td><td class="n">${s.dias}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Ninguna por ahora.</div>'}</section>`;
+}
+function vEquipo(){
+  const rows=(D.equipo||[]).map(e=>{const b=e.saldo||{};return `<tr><td>${esc(e.nombre)}<div class="meta">${esc(e.puesto||'')}</div></td><td>${esc(e.pais)}</td>
+   <td class="n"><input type="date" data-ing="${e.profile_id}" value="${e.ingreso||''}" aria-label="Fecha de ingreso de ${esc(e.nombre)}"></td>
+   <td class="n"><input type="number" min="0" step="1" data-goz="${e.profile_id}" value="${e.gozados_inicial}" style="width:80px" aria-label="Días gozados antes del sistema"></td>
+   <td class="n">${b.sin_ingreso?'—':b.devengado}</td><td class="n">${b.sin_ingreso?'—':b.gozados}</td><td class="n">${b.pendientes??0}</td>
+   <td class="n"><b>${b.sin_ingreso?'—':b.disponible}</b>${b.disponible>60?' <span class="pill p-no">+2 períodos</span>':''}</td>
+   <td class="n"><button class="btn alt" data-save="${e.profile_id}" style="min-height:40px">Guardar</button></td></tr>`}).join('');
+  const all=D.solicitudes.slice().sort((a,b)=>b.ini.localeCompare(a.ini));
+  return `<section class="card"><h2>Saldos del equipo</h2><p class="meta">Al ${F(HOY)}: un día por cada once días de servicio desde la fecha de ingreso (Código de Trabajo de Panamá, art. 54). “Gozados antes” son los días del Excel previo al sistema.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Colaborador</th><th>País</th><th class="n">Ingreso</th><th class="n">Gozados antes</th><th class="n">Ganados</th><th class="n">Gozados</th><th class="n">En trámite</th><th class="n">Saldo</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>
+  <section class="card"><h2>Registro de solicitudes</h2>${all.length?`<div class="scroll"><table class="stack"><thead><tr><th>Folio</th><th>Colaborador</th><th>Tipo</th><th class="n">Desde</th><th class="n">Hasta</th><th class="n">Días</th><th>Estado</th></tr></thead><tbody>${all.map(s=>`<tr><td>${s.folio}</td><td>${esc(s.nombre)}</td><td>${TIPOS[s.tipo].t}${s.scan_path?` <button class="btn alt" style="min-height:32px;padding:0 10px" data-verscan="${esc(s.scan_path)}">Ver constancia</button>`:''}</td><td class="n">${F(P(s.ini))}</td><td class="n">${F(P(s.fin))}</td><td class="n">${s.dias}</td><td>${est(s)}${s.estado==='ok'?` <button class="btn alt" style="min-height:32px;padding:0 10px" data-doc="${s.id}">Acción</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Sin solicitudes todavía.</div>'}
+  <div class="acts"><button class="btn alt" id="csv">Descargar registro (CSV para Excel)</button></div><div id="scanview"></div></section>`;
+}
+function vReglas(){
+  const gg=D.me.role==='gerente_general';
+  const lista=p=>(D.asuetos||[]).filter(a=>a.pais===p).map(a=>`<li>${F(P(a.fecha))} — ${esc(a.nombre)}</li>`).join('');
+  return `<section class="card rules"><h2>Reglas</h2>
+  <h3>Saldo</h3><p>Treinta días por cada once meses de trabajo continuo, a razón de un día por cada once días de servicio (Código de Trabajo de Panamá, art. 54). El saldo se calcula solo desde la fecha de ingreso, en días enteros.</p>
+  <p>Las vacaciones se gozan sin interrupción. Pueden acumularse hasta dos períodos por acuerdo; en ese caso el primer descanso es de al menos 15 días.</p>
+  <h3>Conteo de días</h3><p>${gg?`<label for="modo" class="f">Unidad de conteo (solo Gerencia General)</label><select id="modo" style="max-width:420px">${Object.entries(MODOS).map(([k,v])=>`<option value="${k}" ${D.modo===k?'selected':''}>${v[0].toUpperCase()+v.slice(1)}</option>`).join('')}</select>`:`Se cuentan <b>${MODOS[D.modo]}</b>.`}</p>
+  <p class="meta">Calendario sin asuetos: los fines de semana cuentan y los asuetos del país del colaborador no. Una solicitud guarda los días con que se envió.</p>
+  <h3>Aprobaciones</h3><ul><li>Visitadores: Jefe de Visitadores y luego Gerencia General.</li><li>Controller y Jefe de Visitadores: solo Gerencia General.</li><li>Devolver o rechazar requiere comentario; la solicitud devuelta se corrige y se reenvía.</li></ul>
+  <h3>Tipos</h3><ul><li>Vacaciones y permiso personal se descuentan del saldo.</li><li>Permiso con goce e incapacidad no se descuentan. La incapacidad exige el escaneo de la constancia, que solo ven el colaborador, Gerencia General y Controller.</li></ul>
+  <h3>Asuetos 2027</h3><div class="row2"><div><b>Honduras</b><ul>${lista('Honduras')}</ul></div><div><b>El Salvador</b><ul>${lista('El Salvador')}</ul></div></div></section>`;
+}
+function vDoc(){
+  const s=D.solicitudes.find(x=>x.id===DOC);if(!s){DOC=null;return render()}
+  const fa=q=>{const a=[...s.acciones].reverse().find(x=>x.actor===q&&x.accion==='ok');return a?F(new Date(a.fecha)):''};
+  return `<section class="card"><div class="doc"><h3>CASA FERNE, S.A.<br>Departamento de Administración · Acción de personal</h3>
+  <p><b>Folio:</b> ${s.folio} · <b>Fecha de solicitud:</b> ${F(new Date(s.creada))}</p>
+  <p><b>Empleado:</b> ${esc(s.nombre)} · <b>País:</b> ${esc(s.pais)}<br><b>Movimiento:</b> ${TIPOS[s.tipo].t}<br><b>Vigencia:</b> del ${F(P(s.ini))} al ${F(P(s.fin))} (${s.dias} días)<br><b>Justificación:</b> ${esc(s.motivo||'—')}</p>
+  <div class="sig">${s.ruta.map(q=>`<div>${esc(nom(q))}<br>Aprobado ${fa(q)}</div>`).join('')}<div>Empleado</div></div></div>
+  <div class="acts"><button class="btn" onclick="window.print()">Imprimir</button><button class="btn alt" data-back="1">Volver</button></div></section>`;
+}
+function render(){
+  if(!D)return vLogin();
+  tabs();
+  $('app').innerHTML=DOC?vDoc():TAB==='mia'?vMia():TAB==='aprob'?vAprob():TAB==='equipo'?vEquipo():vReglas();
+  live();
+}
+
+/* ---------- datos ---------- */
+async function cargar(){
+  const r=await sb.rpc('vac_panel');
+  if(r.error){toast(msg(r.error));if(/Sesión/.test(r.error.message||'')){await sb.auth.signOut();D=null}render();return}
+  D=r.data;render();
+}
+const avisar=id=>sb.functions.invoke('vac-notify',{body:{solicitud_id:id}}).catch(()=>{});
+async function comprimir(f){
+  if(!f.type.startsWith('image/'))return f;
+  const url=URL.createObjectURL(f);const im=new Image();await new Promise((ok,ko)=>{im.onload=ok;im.onerror=ko;im.src=url});
+  const k=Math.min(1,2000/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+  return await new Promise(ok=>c.toBlob(b=>ok(new File([b],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'})),'image/jpeg',.8));
+}
+async function enviar(){
+  if(BUSY)return;BUSY=true;live();
+  try{
+    const tipo=$('tipo').value,ini=$('ini').value,fin=$('fin').value||ini,mot=$('mot').value.trim();
+    let path=null;
+    if(tipo==='inc'){
+      if(SCAN&&SCAN.file){
+        const f=await comprimir(SCAN.file);if(f.size>5e6)throw new Error('El archivo pasa de 5 MB');
+        const ext=f.type==='application/pdf'?'pdf':'jpg';path=`${D.me.id}/${crypto.randomUUID()}.${ext}`;
+        const up=await sb.storage.from('vac-incapacidades').upload(path,f,{contentType:f.type,upsert:false});if(up.error)throw up.error;
+      }else if(SCAN&&SCAN.path)path=SCAN.path;
+    }
+    let id=EDIT;
+    if(EDIT){const r=await sb.rpc('vac_corregir',{p_id:EDIT,p_tipo:tipo,p_ini:ini,p_fin:fin,p_motivo:mot,p_scan:path});if(r.error)throw r.error}
+    else{const r=await sb.rpc('vac_crear',{p_tipo:tipo,p_ini:ini,p_fin:fin,p_motivo:mot,p_scan:path});if(r.error)throw r.error;id=r.data}
+    avisar(id);EDIT=null;SCAN=null;toast('Solicitud enviada');await cargar();
+  }catch(e){toast(msg(e),6000)}finally{BUSY=false;live()}
+}
+async function decidir(id,a){
+  const c=($('c-'+id)?.value||'').trim();
+  if(a!=='ok'&&!c){$('c-'+id).focus();toast('Escribe el motivo');return}
+  const r=await sb.rpc('vac_decidir',{p_id:id,p_accion:a,p_comentario:c||null});
+  if(r.error){toast(msg(r.error),6000);return}
+  avisar(id);toast(a==='ok'?'Aprobada':a==='dev'?'Devuelta':'Rechazada');await cargar();
+}
+async function verScan(path,btn){
+  const r=await sb.storage.from('vac-incapacidades').createSignedUrl(path,300);
+  if(r.error){toast('No tienes acceso a este archivo');return}
+  const u=r.data.signedUrl;
+  if(/\.pdf$/i.test(path)){window.open(u,'_blank','noopener');return}
+  const box=btn.closest('.scan')||$('scanview');box.insertAdjacentHTML('beforeend',`<img class="scanimg" src="${esc(u)}" alt="Constancia de incapacidad">`);btn.remove();
+}
+function csv(){
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const L=[['Folio','Colaborador','País','Tipo','Desde','Hasta','Días','Estado','Motivo'].map(q).join(';'),...D.solicitudes.map(s=>[s.folio,s.nombre,s.pais,TIPOS[s.tipo].t,s.ini,s.fin,s.dias,s.estado,s.motivo].map(q).join(';'))].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+L],{type:'text/csv'}));a.download=`vacaciones_${iso(HOY)}.csv`;a.click();
+}
+
+/* ---------- eventos ---------- */
+document.addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(e.target.id==='lg'){
+    $('lg-b').disabled=true;
+    const r=await sb.auth.signInWithPassword({email:$('lg-em').value.trim().toLowerCase(),password:$('lg-pw').value});
+    $('lg-b').disabled=false;
+    if(r.error){toast('Correo o contraseña incorrectos');return}
+    await cargar();
+  }
+  if(e.target.id==='f')enviar();
+});
+document.addEventListener('input',e=>{if(e.target.closest('#f')&&e.target.id!=='scan')live()});
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id==='scan'){const f=t.files[0];SCAN=f?{file:f,name:f.name}:null;live();return}
+  if(t.id==='modo'){const r=await sb.rpc('vac_set_modo',{p_modo:t.value});if(r.error)toast(msg(r.error));else{toast('Unidad de conteo actualizada');await cargar()}return}
+  if(t.closest('#f'))live();
+});
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.t){TAB=t.dataset.t;DOC=null;EDIT=null;SCAN=null;render();return}
+  if(t.id==='out'){await sb.auth.signOut();D=null;render();return}
+  if(t.id==='canc-ed'){EDIT=null;SCAN=null;render();return}
+  if(t.dataset.edit){EDIT=t.dataset.edit;const s=D.solicitudes.find(x=>x.id===EDIT);SCAN=s.scan_path?{path:s.scan_path,name:'constancia adjunta'}:null;render();scrollTo(0,0);return}
+  if(t.dataset.cancel){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='¿Seguro? Toca de nuevo';return}const r=await sb.rpc('vac_cancelar',{p_id:t.dataset.cancel});if(r.error)toast(msg(r.error));else{toast('Solicitud cancelada');await cargar()}return}
+  if(t.dataset.doc){DOC=t.dataset.doc;render();scrollTo(0,0);return}
+  if(t.dataset.back){DOC=null;render();return}
+  if(t.dataset.a){t.disabled=true;await decidir(t.dataset.s,t.dataset.a);t.disabled=false;return}
+  if(t.dataset.verscan){verScan(t.dataset.verscan,t);return}
+  if(t.dataset.save){const id=t.dataset.save,ing=document.querySelector(`[data-ing="${id}"]`).value||null,goz=parseInt(document.querySelector(`[data-goz="${id}"]`).value,10);
+    if(!(goz>=0)){toast('Días gozados inválidos');return}
+    const r=await sb.rpc('vac_admin_empleado',{p_profile:id,p_fecha_ingreso:ing,p_gozados_inicial:goz,p_puesto:null});
+    if(r.error)toast(msg(r.error));else{toast('Guardado');await cargar()}return}
+  if(t.id==='csv')csv();
+});
+
+if(!window.supabase){$('app').innerHTML='<div class="empty">No se pudo cargar la conexión. Revisa tu internet y recarga.</div>'}
+else{
+  // misma sesión que Plan de Acción y Ciclos (mismo dominio)
+  sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'nb-plan-auth'}});
+  sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'){D=null;render()}});
+  sb.auth.getSession().then(r=>r.data&&r.data.session?cargar():render(),()=>render());
+}
+}
+</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document.body,{childList:true,subtree:true})</script>
+</body>
+</html>
