@@ -50,6 +50,9 @@ summary{cursor:pointer;font-size:14px;color:var(--accent);font-weight:600}
 .reset:hover,.reset:focus-visible{border-color:var(--accent);color:var(--accent)}
 .btn-new{margin-top:14px;width:100%;min-height:46px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
 .empty{font-size:15px;color:var(--ink2);padding:6px 0}
+.base{margin-top:12px;border:1px dashed var(--line);border-radius:8px;padding:9px 12px;font-size:13.5px;color:var(--ink2)}
+.base b{color:var(--ink)}
+.basec{font-size:6.6pt;color:#40576c;border:1px dashed #9fb6c8;border-radius:6px;padding:3px 7px;margin:0 0 6px}
 .foot{font-size:13px;color:var(--muted);margin-top:16px}
 .mini{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums;font-size:14px}
 .mini th,.mini td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}
@@ -113,6 +116,7 @@ table.t .c27{background:#eaf5f8;font-weight:700}
         </div>
         <div id="alerts"></div>
         <table class="mini"><thead><tr><th>Leche materna</th><th>22 kcal/oz</th><th>24 kcal/oz</th><th>27 kcal/oz</th></tr></thead><tbody id="mini"></tbody></table>
+        <p class="base"><b>Dato base, no es una indicación:</b> Nutribén Bajo Peso preparado normal (1 medida rasa + 30 mL de agua) aporta 83 kcal/100 mL ≈ <b>24.9 kcal por cada 30 mL</b> (≈ 24.5 kcal/oz). Ficha técnica FLT/1149#1.</p>
         <button class="btn-new" id="btnNueva" type="button">Nueva preparación</button>
         <p class="foot">No se almacenan datos del paciente. Cifras de la tabla elaborada por médico nutriólogo, calculadas sobre leche materna madura de 20 kcal/oz y 314 mOsm/kg. Valores calculados, no analizados en laboratorio. Herramienta para profesionales de la salud.</p>
       </div>
@@ -123,6 +127,7 @@ table.t .c27{background:#eaf5f8;font-weight:700}
     <p class="bar"><a href="tarjeta-media-carta.pdf" download style="color:var(--accent);font-weight:600">Descargar PDF para imprimir</a> · Tamaño media carta (5.5 × 8.5 in), para block de arranque. El médico marca la casilla indicada y la entrega a la familia. La versión para imprimir está en el PDF.</p>
     <div class="sheet">
       <div class="brand"><b>Nutribén® Bajo Peso + leche materna</b><span>Uso bajo indicación médica</span></div>
+      <p class="basec"><b>Dato base, no es una indicación:</b> Nutribén® Bajo Peso preparado normal (1 medida rasa + 30 mL de agua) = 83 kcal/100 mL ≈ 24.9 kcal por cada 30 mL (≈ 24.5 kcal/oz). Ficha técnica FLT/1149#1.</p>
       <div class="blk">
         <h3>Gramos de Nutribén® Bajo Peso para agregar a la leche materna<small>Báscula digital de 0.1 g · agregue el polvo a la leche ya medida</small></h3>
         <div class="scroll"><table class="t">
