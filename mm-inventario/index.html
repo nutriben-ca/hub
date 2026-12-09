@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MM Inventario — Nutribén CA</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+  :root {
+    --navy: #0033A1;
+    --navy-mid: #3F58A7;
+    --navy-light: #6C8CC7;
+    --sky: #00A0DF;
+    --sky-light: #8CC8ED;
+    --sky-paler: #BADDF4;
+    --mint: #7EC7BD;
+    --rose: #E7B0D1;
+    --orange: #FAA334;
+    --bg: #F4F7FC;
+    --card: #FFFFFF;
+    --ink: #142043;
+    --ink-soft: #566088;
+    --border: #E1E8F5;
+    --danger: #D64545;
+    --ok: #2E9E6B;
+    --warn: #FAA334;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  header {
+    background: linear-gradient(135deg, var(--navy), var(--navy-mid));
+    color: #fff;
+    padding: 18px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  header h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: .2px; }
+  header .sub { font-size: 12px; opacity: .85; margin-top: 2px; }
+  #userbox { display:flex; align-items:center; gap:10px; font-size:13px; }
+  #userbox button { background: rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.35); color:#fff; padding:6px 12px; border-radius:8px; cursor:pointer; font-size:12px; }
+  #userbox button:hover { background: rgba(255,255,255,.28); }
+
+  main { max-width: 1080px; margin: 0 auto; padding: 20px 16px 60px; }
+
+  #login-screen {
+    max-width: 380px; margin: 60px auto; background: var(--card);
+    padding: 28px; border-radius: 16px; box-shadow: 0 8px 30px rgba(20,32,67,.08);
+  }
+  #login-screen h2 { margin-top: 0; font-size: 18px; color: var(--navy); }
+  #login-screen input {
+    width: 100%; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--border);
+    border-radius: 8px; font-size: 14px;
+  }
+  #login-screen button {
+    width: 100%; padding: 11px; background: var(--navy); color: #fff; border: none;
+    border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px;
+  }
+  #login-screen button:hover { background: var(--navy-mid); }
+  #login-error { color: var(--danger); font-size: 13px; margin-top: 6px; min-height: 16px; }
+
+  nav.tabs {
+    display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); padding-bottom: 0;
+  }
+  nav.tabs button {
+    background: none; border: none; padding: 10px 14px; font-size: 13.5px; font-weight: 600;
+    color: var(--ink-soft); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  nav.tabs button.active { color: var(--navy); border-bottom-color: var(--sky); }
+  nav.tabs button:hover { color: var(--navy); }
+
+  .card {
+    background: var(--card); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px;
+    box-shadow: 0 2px 10px rgba(20,32,67,.05); border: 1px solid var(--border);
+  }
+  .card h3 { margin: 0 0 12px; font-size: 15px; color: var(--navy); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+
+  label { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); display:block; margin-bottom: 4px; }
+  select, input[type=number], input[type=date], input[type=text], textarea {
+    width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; margin-bottom: 12px; font-family: inherit; background: #fff;
+  }
+  textarea { resize: vertical; min-height: 50px; }
+  .btn {
+    background: var(--navy); color: #fff; border: none; padding: 10px 18px; border-radius: 8px;
+    font-weight: 600; cursor: pointer; font-size: 13.5px;
+  }
+  .btn:hover { background: var(--navy-mid); }
+  .btn.secondary { background: #fff; color: var(--navy); border: 1px solid var(--navy); }
+  .btn.secondary:hover { background: var(--sky-paler); }
+  .btn.ok { background: var(--ok); }
+  .btn.danger { background: var(--danger); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .msg { font-size: 13px; margin-top: 8px; }
+  .msg.ok { color: var(--ok); }
+  .msg.err { color: var(--danger); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--ink-soft); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .3px; }
+  tr:hover td { background: #FAFBFE; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .saldo-neg { color: var(--danger); font-weight: 700; }
+  .saldo-ok { color: var(--ok); font-weight: 700; }
+
+  .pill { display:inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 700; }
+  .pill.pend { background: #FFF3E0; color: #B9690B; }
+  .pill.conf { background: #E6F6EF; color: var(--ok); }
+  .pill.rech { background: #FBEAEA; color: var(--danger); }
+
+  .empty { color: var(--ink-soft); font-size: 13.5px; padding: 20px 0; text-align: center; }
+  .hidden { display: none !important; }
+  .toprow { display:flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;}
+  .small { font-size: 12px; color: var(--ink-soft); }
+  .req-row { display:flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); gap: 10px; flex-wrap: wrap;}
+  .req-row:last-child { border-bottom: none; }
+  .req-info b { color: var(--navy); }
+  .req-actions { display:flex; gap: 8px; }
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <h2>MM Inventario — Nutribén CA</h2>
+  <p class="small">Control de ingresos, salidas y saldo de muestras médicas. Usa la misma cuenta de Plan de Acción / Vacaciones; si ya entraste ahí, no te volverá a pedir clave.</p>
+  <label>Correo</label>
+  <input type="email" id="login-email" autocomplete="username" />
+  <label>Contraseña</label>
+  <input type="password" id="login-pass" autocomplete="current-password" />
+  <button id="login-btn">Entrar</button>
+  <div id="login-error"></div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <div>
+      <h1>MM Inventario</h1>
+      <div class="sub">Nutribén CA — Honduras &amp; El Salvador</div>
+    </div>
+    <div id="userbox"></div>
+  </header>
+  <main>
+    <nav class="tabs" id="tabs"></nav>
+    <div id="panels"></div>
+  </main>
+</div>
+
+<script>
+const SUPABASE_URL = "https://lzljnszgqjxxufpkcolv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_U3BePGKe_qc4uBbHuL4_OA_8jbY0iMJ";
+// Misma sesión que Plan de Acción, Vacaciones, Encuesta, Radar y Ciclos 2027 (SSO por origen nutriben-ca.github.io)
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'nb-plan-auth' } });
+
+let profile = null; // row from expense_profiles
+let productos = [];
+let vms = [];
+let currentTab = "dashboard";
+
+const MANAGER_ROLES = ["gerente_general", "gerente_distrito", "controller"];
+const isManager = () => profile && MANAGER_ROLES.includes(profile.role);
+
+// ---------- Auth ----------
+document.getElementById("login-btn").addEventListener("click", login);
+document.getElementById("login-pass").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+
+async function login() {
+  const email = document.getElementById("login-email").value.trim().toLowerCase();
+  const password = document.getElementById("login-pass").value;
+  const errBox = document.getElementById("login-error");
+  errBox.textContent = "";
+  if (!email || !password) { errBox.textContent = "Ingresa correo y contraseña."; return; }
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) { errBox.textContent = "No se pudo iniciar sesión: " + error.message; return; }
+  await boot();
+}
+
+async function logout() {
+  await sb.auth.signOut();
+  profile = null;
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("login-screen").classList.remove("hidden");
+}
+
+async function boot() {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return;
+  const { data, error } = await sb.from("expense_profiles").select("id, full_name, role, country").eq("auth_user_id", user.id).eq("is_active", true).maybeSingle();
+  if (error || !data) {
+    document.getElementById("login-error").textContent = "Tu usuario no tiene perfil activo en el sistema.";
+    await sb.auth.signOut();
+    return;
+  }
+  profile = data;
+  document.getElementById("login-screen").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  renderUserbox();
+  await loadLookups();
+  renderTabs();
+  renderTab("dashboard");
+}
+
+function renderUserbox() {
+  document.getElementById("userbox").innerHTML =
+    `<span>${profile.full_name} · ${roleLabel(profile.role)} (${profile.country})</span><button id="logout-btn">Salir</button>`;
+  document.getElementById("logout-btn").addEventListener("click", logout);
+}
+
+function roleLabel(r) {
+  return { gerente_general: "Gerencia General", gerente_distrito: "Gerente Distrito",
+    controller: "Controller", visitador: "Visitador" }[r] || r;
+}
+
+// ---------- Lookups ----------
+async function loadLookups() {
+  const { data: prods } = await sb.from("mm_productos").select("*").eq("activo", true).order("nombre");
+  productos = prods || [];
+  const { data: profs } = await sb.from("expense_profiles").select("id, full_name, role, country")
+    .eq("role", "visitador").eq("is_active", true).order("full_name");
+  vms = profs || [];
+}
+
+function productoOptions() {
+  return productos.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join("");
+}
+function vmOptions(pais) {
+  return vms.filter(v => countryMatch(v.country, pais))
+    .map(v => `<option value="${v.id}">${esc(v.full_name)}</option>`).join("");
+}
+function countryMatch(profCountry, codePais) {
+  if (codePais === "Honduras") return profCountry === "Honduras";
+  if (codePais === "El Salvador") return profCountry === "El Salvador";
+  return true;
+}
+
+// ---------- Tabs ----------
+function renderTabs() {
+  const tabs = [];
+  tabs.push(["dashboard", "Saldo"]);
+  if (isManager()) {
+    tabs.push(["ingreso", "Registrar ingreso (HND)"]);
+    tabs.push(["salida", "Registrar salida a VM"]);
+  }
+  tabs.push(["confirmaciones", "Confirmaciones"]);
+  tabs.push(["historial", "Historial"]);
+  if (isManager()) tabs.push(["productos", "Presentaciones"]);
+
+  document.getElementById("tabs").innerHTML = tabs.map(([k, label]) =>
+    `<button data-tab="${k}" class="${k === currentTab ? "active" : ""}">${label}</button>`).join("");
+  document.querySelectorAll("#tabs button").forEach(b =>
+    b.addEventListener("click", () => renderTab(b.dataset.tab)));
+}
+
+async function renderTab(tab) {
+  currentTab = tab;
+  renderTabs();
+  const panels = document.getElementById("panels");
+  panels.innerHTML = `<div class="empty">Cargando…</div>`;
+  if (tab === "dashboard") return renderDashboard(panels);
+  if (tab === "ingreso") return renderIngreso(panels);
+  if (tab === "salida") return renderSalida(panels);
+  if (tab === "confirmaciones") return renderConfirmaciones(panels);
+  if (tab === "historial") return renderHistorial(panels);
+  if (tab === "productos") return renderProductos(panels);
+}
+
+// ---------- Dashboard ----------
+async function renderDashboard(panels) {
+  const [{ data: bodega }, { data: porVm }] = await Promise.all([
+    sb.from("mm_saldo_bodega_hnd").select("*").order("producto"),
+    sb.from("mm_saldo_vm").select("*").order("pais").order("vm_nombre").order("producto")
+  ]);
+
+  let html = `<div class="card"><h3>Saldo en bodega del distribuidor — Honduras</h3>`;
+  if (!bodega || !bodega.length) {
+    html += `<div class="empty">Sin movimientos registrados todavía.</div>`;
+  } else {
+    html += `<table><thead><tr><th>Presentación</th><th class="num">Ingresos</th><th class="num">Salidas</th><th class="num">Saldo</th></tr></thead><tbody>`;
+    bodega.forEach(r => {
+      const cls = r.saldo < 0 ? "saldo-neg" : "saldo-ok";
+      html += `<tr><td>${esc(r.producto)}</td><td class="num">${r.ingresos}</td><td class="num">${r.salidas}</td><td class="num ${cls}">${r.saldo}</td></tr>`;
+    });
+    html += `</tbody></table>`;
+    if (bodega.some(r => r.saldo < 0)) {
+      html += `<div class="msg err">Hay saldo negativo: se registraron más salidas que ingresos para esa presentación. Revisa las entradas.</div>`;
+    }
+  }
+  html += `</div>`;
+
+  html += `<div class="card"><h3>Saldo recibido por VM (acumulado, para cruzar con lo que reporta tener)</h3>`;
+  if (!porVm || !porVm.length) {
+    html += `<div class="empty">Sin entregas registradas todavía.</div>`;
+  } else {
+    html += `<table><thead><tr><th>País</th><th>VM</th><th>Presentación</th><th class="num">Confirmado</th><th class="num">Pendiente</th><th class="num">Rechazado</th></tr></thead><tbody>`;
+    porVm.forEach(r => {
+      html += `<tr><td>${esc(r.pais)}</td><td>${esc(r.vm_nombre)}</td><td>${esc(r.producto)}</td>
+        <td class="num">${r.confirmado || 0}</td><td class="num">${r.pendiente_confirmacion || 0}</td><td class="num">${r.rechazado || 0}</td></tr>`;
+    });
+    html += `</tbody></table>`;
+  }
+  html += `</div>`;
+  panels.innerHTML = html;
+}
+
+// ---------- Registrar ingreso (HND) ----------
+function renderIngreso(panels) {
+  panels.innerHTML = `
+    <div class="card">
+      <h3>Registrar ingreso del distribuidor (Honduras)</h3>
+      <p class="small">Usa esto cuando el distribuidor confirme (o entregue físicamente) latas en bodega. Esto sube el saldo de bodega.</p>
+      <div class="grid2">
+        <div><label>Presentación</label><select id="ing-producto">${productoOptions()}</select></div>
+        <div><label>Cantidad (latas)</label><input type="number" id="ing-cantidad" min="1" value="1" /></div>
+        <div><label>Fecha</label><input type="date" id="ing-fecha" value="${todayStr()}" /></div>
+        <div><label>Notas (opcional)</label><input type="text" id="ing-notas" placeholder="Ej. Pedido #..., lote, referencia" /></div>
+      </div>
+      <button class="btn" id="ing-submit">Registrar ingreso</button>
+      <div class="msg" id="ing-msg"></div>
+    </div>`;
+  document.getElementById("ing-submit").addEventListener("click", async () => {
+    const msg = document.getElementById("ing-msg");
+    msg.textContent = ""; msg.className = "msg";
+    const cantidad = parseInt(document.getElementById("ing-cantidad").value, 10);
+    if (!cantidad || cantidad <= 0) { msg.textContent = "Cantidad inválida."; msg.className = "msg err"; return; }
+    const { error } = await sb.from("mm_movimientos").insert({
+      pais: "Honduras", tipo: "ingreso_distribuidor",
+      producto_id: document.getElementById("ing-producto").value,
+      cantidad, fecha: document.getElementById("ing-fecha").value,
+      notas: document.getElementById("ing-notas").value || null
+    });
+    if (error) { msg.textContent = "Error: " + error.message; msg.className = "msg err"; return; }
+    msg.textContent = "Ingreso registrado."; msg.className = "msg ok";
+    document.getElementById("ing-cantidad").value = 1;
+    document.getElementById("ing-notas").value = "";
+  });
+}
+
+// ---------- Registrar salida a VM ----------
+function renderSalida(panels) {
+  panels.innerHTML = `
+    <div class="card">
+      <h3>Registrar salida a un visitador médico</h3>
+      <p class="small">Honduras: baja el saldo de bodega. El Salvador: se registra como entrega directa (todo lo que llega se entrega de una vez), sin saldo intermedio. En ambos casos el VM debe confirmar recepción, igual que la hoja firmada en papel.</p>
+      <div class="grid2">
+        <div><label>País</label><select id="sal-pais"><option value="Honduras">Honduras</option><option value="El Salvador">El Salvador</option></select></div>
+        <div><label>VM que recibe</label><select id="sal-vm"></select></div>
+        <div><label>Presentación</label><select id="sal-producto">${productoOptions()}</select></div>
+        <div><label>Cantidad (latas)</label><input type="number" id="sal-cantidad" min="1" value="1" /></div>
+        <div><label>Fecha</label><input type="date" id="sal-fecha" value="${todayStr()}" /></div>
+        <div><label>Notas (opcional)</label><input type="text" id="sal-notas" placeholder="Ej. referencia hoja firmada" /></div>
+      </div>
+      <button class="btn" id="sal-submit">Registrar salida</button>
+      <div class="msg" id="sal-msg"></div>
+    </div>`;
+  const paisSel = document.getElementById("sal-pais");
+  const vmSel = document.getElementById("sal-vm");
+  function refreshVms() { vmSel.innerHTML = vmOptions(paisSel.value) || `<option value="">(sin VM activos)</option>`; }
+  paisSel.addEventListener("change", refreshVms);
+  refreshVms();
+
+  document.getElementById("sal-submit").addEventListener("click", async () => {
+    const msg = document.getElementById("sal-msg");
+    msg.textContent = ""; msg.className = "msg";
+    const cantidad = parseInt(document.getElementById("sal-cantidad").value, 10);
+    const vmId = vmSel.value;
+    if (!vmId) { msg.textContent = "Selecciona un VM."; msg.className = "msg err"; return; }
+    if (!cantidad || cantidad <= 0) { msg.textContent = "Cantidad inválida."; msg.className = "msg err"; return; }
+    const pais = paisSel.value;
+    const tipo = pais === "Honduras" ? "salida_vm" : "entrega_directa_sv";
+    const { error } = await sb.from("mm_movimientos").insert({
+      pais, tipo, vm_id: vmId,
+      producto_id: document.getElementById("sal-producto").value,
+      cantidad, fecha: document.getElementById("sal-fecha").value,
+      notas: document.getElementById("sal-notas").value || null
+    });
+    if (error) { msg.textContent = "Error: " + error.message; msg.className = "msg err"; return; }
+    msg.textContent = "Salida registrada. Queda pendiente de confirmación del VM."; msg.className = "msg ok";
+    document.getElementById("sal-cantidad").value = 1;
+    document.getElementById("sal-notas").value = "";
+  });
+}
+
+// ---------- Confirmaciones ----------
+async function renderConfirmaciones(panels) {
+  let query = sb.from("mm_movimientos")
+    .select("id, pais, tipo, cantidad, fecha, notas, confirmado_vm, rechazado_vm, vm_id, producto_id, mm_productos(nombre), expense_profiles!mm_movimientos_vm_id_fkey(full_name)")
+    .in("tipo", ["salida_vm", "entrega_directa_sv"])
+    .eq("confirmado_vm", false).eq("rechazado_vm", false)
+    .order("fecha", { ascending: false });
+  if (!isManager()) query = query.eq("vm_id", profile.id);
+  const { data, error } = await query;
+
+  let html = `<div class="card"><h3>${isManager() ? "Entregas pendientes de confirmación" : "Confirma lo que recibiste"}</h3>`;
+  if (error) { html += `<div class="msg err">Error: ${esc(error.message)}</div>`; panels.innerHTML = html + `</div>`; return; }
+  if (!data || !data.length) {
+    html += `<div class="empty">No hay confirmaciones pendientes.</div></div>`;
+    panels.innerHTML = html;
+    return;
+  }
+  data.forEach(r => {
+    html += `<div class="req-row">
+      <div class="req-info">
+        <div><b>${esc(r.mm_productos?.nombre || "—")}</b> · ${r.cantidad} latas · ${r.fecha} · ${esc(r.pais)}</div>
+        ${isManager() ? `<div class="small">VM: ${esc(r.expense_profiles?.full_name || "—")}</div>` : ""}
+        ${r.notas ? `<div class="small">${esc(r.notas)}</div>` : ""}
+      </div>
+      ${!isManager() ? `<div class="req-actions">
+        <button class="btn ok" data-act="conf" data-id="${r.id}">Confirmo recibido</button>
+        <button class="btn danger" data-act="rech" data-id="${r.id}">No recibí / incorrecto</button>
+      </div>` : `<span class="pill pend">Pendiente</span>`}
+    </div>`;
+  });
+  html += `</div>`;
+  panels.innerHTML = html;
+
+  panels.querySelectorAll("button[data-act]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const id = btn.dataset.id;
+      let motivo = null;
+      if (btn.dataset.act === "rech") {
+        motivo = prompt("¿Por qué no coincide esta entrega? (cantidad, producto, no recibido, etc.)") || "";
+      }
+      const { error } = await sb.rpc("mm_confirmar_movimiento", {
+        p_id: id, p_confirmar: btn.dataset.act === "conf", p_motivo: motivo
+      });
+      if (error) { alert("Error: " + error.message); return; }
+      renderConfirmaciones(panels);
+    });
+  });
+}
+
+// ---------- Historial ----------
+async function renderHistorial(panels) {
+  let query = sb.from("mm_movimientos")
+    .select("id, pais, tipo, cantidad, fecha, notas, confirmado_vm, rechazado_vm, rechazo_motivo, mm_productos(nombre), expense_profiles!mm_movimientos_vm_id_fkey(full_name)")
+    .order("fecha", { ascending: false }).order("created_at", { ascending: false }).limit(200);
+  if (!isManager()) query = query.eq("vm_id", profile.id);
+  const { data, error } = await query;
+
+  let html = `<div class="card"><h3>Historial de movimientos</h3>`;
+  if (error) { html += `<div class="msg err">Error: ${esc(error.message)}</div></div>`; panels.innerHTML = html; return; }
+  if (!data || !data.length) { html += `<div class="empty">Sin movimientos.</div></div>`; panels.innerHTML = html; return; }
+
+  html += `<table><thead><tr><th>Fecha</th><th>País</th><th>Tipo</th><th>Presentación</th><th class="num">Cant.</th><th>VM</th><th>Estado</th><th>Notas</th></tr></thead><tbody>`;
+  data.forEach(r => {
+    let estado = `<span class="pill pend">Pendiente</span>`;
+    if (r.confirmado_vm) estado = `<span class="pill conf">Confirmado</span>`;
+    if (r.rechazado_vm) estado = `<span class="pill rech">Rechazado</span>`;
+    if (r.tipo === "ingreso_distribuidor") estado = `<span class="small">—</span>`;
+    html += `<tr>
+      <td>${r.fecha}</td><td>${esc(r.pais)}</td><td>${tipoLabel(r.tipo)}</td>
+      <td>${esc(r.mm_productos?.nombre || "—")}</td><td class="num">${r.cantidad}</td>
+      <td>${esc(r.expense_profiles?.full_name || "—")}</td><td>${estado}</td>
+      <td class="small">${esc(r.notas || "")}${r.rechazado_vm && r.rechazo_motivo ? " · Motivo: " + esc(r.rechazo_motivo) : ""}</td>
+    </tr>`;
+  });
+  html += `</tbody></table></div>`;
+  panels.innerHTML = html;
+}
+
+function tipoLabel(t) {
+  return { ingreso_distribuidor: "Ingreso distribuidor", salida_vm: "Salida a VM", entrega_directa_sv: "Entrega directa (SV)" }[t] || t;
+}
+
+// ---------- Productos (catálogo) ----------
+async function renderProductos(panels) {
+  const { data } = await sb.from("mm_productos").select("*").order("nombre");
+  let html = `<div class="card"><h3>Presentaciones de MM</h3>`;
+  html += `<table><thead><tr><th>Nombre</th><th>Activo</th><th></th></tr></thead><tbody>`;
+  (data || []).forEach(p => {
+    html += `<tr><td>${esc(p.nombre)}</td><td>${p.activo ? "Sí" : "No"}</td>
+      <td><button class="btn secondary" data-toggle="${p.id}" data-val="${!p.activo}">${p.activo ? "Desactivar" : "Activar"}</button></td></tr>`;
+  });
+  html += `</tbody></table>
+    <div class="grid2" style="margin-top:14px;">
+      <div><label>Nueva presentación</label><input type="text" id="prod-nuevo" placeholder="Ej. Nutribén Etapa 1" /></div>
+      <div style="display:flex;align-items:flex-end;"><button class="btn" id="prod-add">Agregar</button></div>
+    </div>
+    <div class="msg" id="prod-msg"></div>
+  </div>`;
+  panels.innerHTML = html;
+
+  panels.querySelectorAll("button[data-toggle]").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      await sb.from("mm_productos").update({ activo: btn.dataset.val === "true" }).eq("id", btn.dataset.toggle);
+      renderProductos(panels);
+    });
+  });
+  document.getElementById("prod-add").addEventListener("click", async () => {
+    const nombre = document.getElementById("prod-nuevo").value.trim();
+    const msg = document.getElementById("prod-msg");
+    if (!nombre) { msg.textContent = "Escribe un nombre."; msg.className = "msg err"; return; }
+    const { error } = await sb.from("mm_productos").insert({ nombre });
+    if (error) { msg.textContent = "Error: " + error.message; msg.className = "msg err"; return; }
+    await loadLookups();
+    renderProductos(panels);
+  });
+}
+
+// ---------- Utils ----------
+function esc(s) { return (s ?? "").toString().replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function todayStr() { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+
+// ---------- Init ----------
+(async function init() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) await boot();
+})();
+</script>
+</body>
+</html>
