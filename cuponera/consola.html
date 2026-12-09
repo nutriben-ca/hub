@@ -463,12 +463,21 @@ async function canjes() {
       const rows = await rpc('cup_reporte_canjes', { p_desde: $('#kD').value, p_hasta: $('#kH').value });
       $('#kC').innerHTML = `<div class="card"><div class="row" style="align-items:center"><h3 style="margin:0">${rows.length} canjes</h3>
         <div style="flex:0 0 auto" class="row">${puede ? '<button class="btn sm" id="kR">Marcar seleccionados como reembolsados</button>' : ''}<button class="btn sm ghost" id="kCsv">CSV</button></div></div>
-        <div class="tscroll" style="margin-top:10px"><table><tr>${puede ? '<th><input type="checkbox" id="kAll"></th>' : ''}<th>Fecha</th><th>Cadena / sucursal</th><th>Código</th><th>Cupón</th><th>Beneficio</th><th>Factura</th><th>Médico</th><th>VM</th><th>Reembolso</th></tr>
+        <div class="tscroll" style="margin-top:10px"><table><tr>${puede ? '<th><input type="checkbox" id="kAll"></th>' : ''}<th>Fecha</th><th>Cadena / sucursal</th><th>Código</th><th>Cupón</th><th>Beneficio</th><th>Factura</th><th>Foto</th><th>Médico</th><th>VM</th><th>Reembolso</th></tr>
         ${rows.map(r => `<tr>${puede ? `<td><input type="checkbox" data-k="${r.id}"></td>` : ''}<td>${C.fechaHora(r.fecha)}</td><td>${C.esc(r.cadena)}<div class="small muted">${C.esc(r.sucursal)}</div></td>
           <td>${C.esc(r.codigo)}${r.es_prueba ? ' <span class="chip warn">prueba</span>' : ''}</td><td>${C.esc(r.cupon)}</td><td>${C.esc(r.beneficio || '')}</td><td>${C.esc(r.factura || '')}</td>
+          <td>${r.factura_foto_path ? `<button class="btn sm ghost" data-foto="${C.esc(r.factura_foto_path)}">Ver</button>` : '<span class="chip warn">Sin foto — exigir física</span>'}</td>
           <td>${C.esc(titulo(r.medico || ''))}</td><td>${C.esc(r.vm || '')}</td><td><span class="chip ${r.reembolso_estado === 'reembolsado' ? 'ok' : r.reembolso_estado === 'rechazado' ? 'bad' : 'warn'}">${r.reembolso_estado}</span></td></tr>`).join('')}
         </table></div></div>`;
       $('#kCsv').onclick = () => csv('canjes.csv', rows);
+      $('#kC').querySelectorAll('[data-foto]').forEach(b => b.onclick = async () => {
+        b.disabled = true;
+        try {
+          const { data, error } = await sb.storage.from('cup-recibos').createSignedUrl(b.dataset.foto, 300);
+          if (error) throw error;
+          window.open(data.signedUrl, '_blank', 'noopener');
+        } catch (e) { alert(C.msg(e)); } finally { b.disabled = false; }
+      });
       if (puede) {
         $('#kAll').onchange = e => $('#kC').querySelectorAll('[data-k]').forEach(c => c.checked = e.target.checked);
         $('#kR').onclick = async () => {

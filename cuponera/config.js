@@ -44,7 +44,9 @@ window.CUP = {
     MADRE_NO_ENCONTRADA: 'No se encontró a la madre o no autorizó el contacto.',
     DATOS_INVALIDOS: 'Revisa los datos: hay un valor inválido.',
     FALTA_APROBACION: 'Para publicar un recurso debes escribir quién lo aprobó (p. ej. la Dra. Tonantzin).',
-    RECURSO_NO_ENCONTRADO: 'No se encontró el recurso.'
+    RECURSO_NO_ENCONTRADO: 'No se encontró el recurso.',
+    FOTO_TOKEN_INVALIDO: 'El permiso para subir la foto venció. Intenta canjear de nuevo.',
+    FOTO_NO_SUBIDA: 'La foto no llegó a subirse. Conserva la copia física de la factura.'
   },
   MOTIVOS: { colico: 'Cólico', estrenimiento: 'Estreñimiento', lactancia: 'Lactancia', alimentacion: 'Alimentación / ablactación', sueno: 'Sueño', otro: 'Otro tema' },
   CATEGORIAS: { colico: 'Cólicos', estrenimiento: 'Estreñimiento', lactancia: 'Lactancia', alimentacion: 'Alimentación y ablactación', sueno: 'Sueño', cuidados: 'Cuidados del bebé', otro: 'Otros temas' },
