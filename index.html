@@ -274,6 +274,22 @@
     .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
     .header-badge { display: none; }
   }
+
+  /* Sesión única del hub */
+  .nb-ses{display:flex;align-items:center;gap:8px;color:#fff;font-size:12.5px}
+  .nb-ses button{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;padding:6px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-family:inherit}
+  .nb-ses button:hover{background:rgba(255,255,255,.26)}
+  .nb-lg-bg{position:fixed;inset:0;background:rgba(10,20,50,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+  .nb-lg{background:#fff;border-radius:14px;padding:24px;width:100%;max-width:360px;box-shadow:0 10px 40px rgba(0,0,0,.2)}
+  .nb-lg h3{margin:0 0 4px;color:#0033A1;font-size:17px}
+  .nb-lg p{margin:0 0 14px;font-size:12.5px;color:#566088}
+  .nb-lg label{display:block;font-size:12px;font-weight:600;color:#566088;margin-bottom:4px}
+  .nb-lg input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #E1E8F5;border-radius:8px;font-size:14px;margin-bottom:10px}
+  .nb-lg .row{display:flex;gap:8px;margin-top:4px}
+  .nb-lg .row button{flex:1;padding:10px;border-radius:8px;border:none;font-weight:600;cursor:pointer;font-size:13.5px}
+  .nb-lg .ok{background:#0033A1;color:#fff}.nb-lg .no{background:#EEF2FA;color:#0033A1}
+  .nb-lg .err{color:#D64545;font-size:12.5px;min-height:16px}
+  @media (max-width:640px){.header-badge{display:none}}
 </style>
 </head>
 <body>
@@ -296,7 +312,10 @@
         <div class="logo-sub">Hub de herramientas</div>
       </div>
     </div>
-    <div class="header-badge">Casa Ferne, S.A.</div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div id="nb-ses" class="nb-ses"></div>
+      <div class="header-badge">Casa Ferne, S.A.</div>
+    </div>
   </div>
 </header>
 
@@ -513,5 +532,41 @@
   <div class="footer-right">nutriben-ca.github.io</div>
 </footer>
 
+
+<div class="nb-lg-bg" id="nb-lg-bg">
+  <form class="nb-lg" id="nb-lg">
+    <h3>Ingresar al equipo</h3>
+    <p>Una sola vez: Plan de Acción, Gastos, Vacaciones, Radar, Encuesta, Ciclos 2027, MM Inventario y la consola de la Cuponera abrirán ya con tu sesión.</p>
+    <label for="nb-em">Correo</label><input id="nb-em" type="email" autocomplete="username" required>
+    <label for="nb-pw">Contraseña</label><input id="nb-pw" type="password" autocomplete="current-password" required>
+    <div class="err" id="nb-err"></div>
+    <div class="row"><button type="button" class="no" id="nb-cancel">Cancelar</button><button type="submit" class="ok" id="nb-go">Entrar</button></div>
+  </form>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+  if(!window.supabase)return;
+  var sb=window.supabase.createClient('https://lzljnszgqjxxufpkcolv.supabase.co','sb_publishable_U3BePGKe_qc4uBbHuL4_OA_8jbY0iMJ',{auth:{persistSession:true,autoRefreshToken:true,storageKey:'nb-plan-auth'}});
+  var box=document.getElementById('nb-ses'),bg=document.getElementById('nb-lg-bg');
+  function esc(t){return String(t||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  async function pintar(){
+    var r=await sb.auth.getSession();var ses=r&&r.data&&r.data.session;
+    if(!ses){box.innerHTML='<button id="nb-in">Ingresar</button>';document.getElementById('nb-in').onclick=function(){bg.style.display='flex';document.getElementById('nb-em').focus()};return}
+    var p=await sb.from('expense_profiles').select('full_name').eq('auth_user_id',ses.user.id).maybeSingle();
+    var nombre=(p.data&&p.data.full_name)||ses.user.email;
+    box.innerHTML='<span>'+esc(nombre.split(' ')[0])+'</span><button id="nb-out" title="Cierra la sesión en todas las herramientas de este navegador">Salir</button>';
+    document.getElementById('nb-out').onclick=async function(){await sb.auth.signOut({scope:'local'});try{localStorage.removeItem('cf_auth')}catch(e){}pintar()};
+  }
+  document.getElementById('nb-cancel').onclick=function(){bg.style.display='none'};
+  document.getElementById('nb-lg').onsubmit=async function(e){
+    e.preventDefault();var err=document.getElementById('nb-err');err.textContent='';
+    var r=await sb.auth.signInWithPassword({email:document.getElementById('nb-em').value.trim().toLowerCase(),password:document.getElementById('nb-pw').value});
+    if(r.error){err.textContent='Correo o contraseña incorrectos.';return}
+    document.getElementById('nb-pw').value='';bg.style.display='none';pintar();
+  };
+  pintar();
+})();
+</script>
 </body>
 </html>

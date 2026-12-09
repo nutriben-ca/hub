@@ -185,7 +185,8 @@ async function login() {
 }
 
 async function logout() {
-  await sb.auth.signOut();
+  await sb.auth.signOut({ scope: 'local' }); // cierra este navegador (todas las apps del hub), no los demás dispositivos
+  try { localStorage.removeItem('cf_auth'); } catch (_) {}
   profile = null;
   document.getElementById("app").classList.add("hidden");
   document.getElementById("login-screen").classList.remove("hidden");

@@ -51,7 +51,8 @@
 <script src="config.js"></script>
 <script>
 const C = window.CUP;
-const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY);
+// Sesión compartida con el resto del hub (nutriben-ca.github.io)
+const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'nb-plan-auth' } });
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const URL_MADRE = new URL('index.html', location.href).href;
@@ -100,7 +101,7 @@ function login() {
     arrancar();
   };
 }
-async function salir() { await sb.auth.signOut(); YO = null; tab = null; login(); }
+async function salir() { await sb.auth.signOut({ scope: 'local' }); try { localStorage.removeItem('cf_auth'); } catch (_) {} YO = null; tab = null; login(); }
 $('#btnSalir').onclick = salir;
 
 function shell() {
