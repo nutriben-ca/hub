@@ -127,26 +127,31 @@ try {
     await page.waitForFunction(() => { const rv = window.$find && window.$find('ReportViewer1'); return !rv || !rv.get_isLoading(); }, null, { timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(800);
   };
+  // Estructura real (leída del HTML del portal el 10-dic): <span>Zona</span> ... <input type=text
+  // id=..._txtValue> <input type=image id=..._ddDropDownButton>, y la lista vive en el div
+  // id=..._divDropDown (mismo prefijo) con <input type=checkbox><label>.
   for (const etiqueta of ['Zona', 'Item']) {
-    const caja = page.locator(`[title="${etiqueta} place holder"]`).first();
-    const boton = caja.locator('xpath=following::*[@title="Select a value"][1]');
+    const boton = page.locator(`xpath=//span[normalize-space()="${etiqueta}"]/following::input[@type="image"][1]`);
+    const idBoton = await boton.getAttribute('id');
+    const prefijo = idBoton.replace(/_ddDropDownButton$/, '');
+    const caja = page.locator(`[id="${prefijo}_txtValue"]`);
     await boton.click();
     await page.waitForTimeout(700);
-    const marcados = await page.evaluate((etq) => {
-      const visibles = [...document.querySelectorAll('input[type="checkbox"]')].filter((c) => c.offsetParent !== null);
-      const texto = (c) => ((c.labels && c.labels[0] && c.labels[0].innerText) || (c.parentElement && c.parentElement.innerText) || '').trim();
+    const marcados = await page.evaluate(({ etq, pre }) => {
+      const cajas = [...document.querySelectorAll(`[id="${pre}_divDropDown"] input[type="checkbox"]`)];
+      const texto = (c) => ((c.labels && c.labels[0] && c.labels[0].innerText) || '').trim();
       const out = [];
-      for (const c of visibles) {
+      for (const c of cajas) {
         const t = texto(c);
         const quiero = etq === 'Item' ? /select all/i.test(t) : !/select all/i.test(t) && !/distribuc/i.test(t);
         if (quiero && !c.checked) c.click();
         if (quiero) out.push(t);
       }
-      return { vistos: visibles.map(texto), marcados: out };
-    }, etiqueta);
+      return { vistos: cajas.map(texto), marcados: out };
+    }, { etq: etiqueta, pre: prefijo });
     paso(`${etiqueta}: opciones vistas = ${marcados.vistos.length}; marcadas = ${marcados.marcados.slice(0, 6).join(' / ')}`);
     if (!marcados.marcados.length) throw new Error(`No pude marcar ninguna opción en el filtro ${etiqueta}`);
-    await boton.click().catch(() => {}); // cierra la lista (dispara el postback si el parámetro es en cascada)
+    await boton.click().catch(() => {}); // cierra la lista
     await esperarVisor();
     const valor = await caja.inputValue().catch(() => '');
     paso(`${etiqueta} quedó en: ${valor.slice(0, 80) || '(vacío)'}`);
