@@ -80,19 +80,27 @@ try {
   await corrida({ estado: 'corriendo', inicio_at: new Date().toISOString() });
   paso('login');
   await page.goto(`${BASE}/Login.aspx`, { waitUntil: 'domcontentloaded' });
-  // Login.aspx es un frameset clásico (dos frames con el mismo encabezado "FARMACIAS Kielsa"
-  // visibles lado a lado en la captura) — el formulario vive en un <frame>, no en la página
-  // principal, así que hay que buscar el campo "Usuario" en cada frame hasta encontrarlo.
-  await page.waitForTimeout(500);
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.waitForTimeout(800);
+  // No confiamos en el texto "Usuario"/"Clave" (en la primera corrida real no se encontró en
+  // ningún frame — puede ser una imagen, un atributo, o estar fuera del árbol de texto accesible).
+  // En vez de eso: buscamos el primer input[type=password] visible en la página o en cualquiera
+  // de sus frames, y usamos el input visible inmediatamente anterior en el DOM como el de usuario.
+  // Esto es robusto a cómo esté rotulado el campo, mientras el formulario sea un login clásico
+  // usuario+clave (confirmado en la captura).
   let loginFrame = null;
-  for (const f of page.frames()) {
-    if (await f.getByText('Usuario', { exact: false }).count().catch(() => 0)) { loginFrame = f; break; }
+  let pass = null;
+  for (const f of [page.mainFrame(), ...page.frames()]) {
+    const cand = f.locator('input[type="password"]:visible').first();
+    if (await cand.count().catch(() => 0)) { loginFrame = f; pass = cand; break; }
   }
-  if (!loginFrame) throw new Error('No encontré el campo "Usuario" en ningún frame de Login.aspx');
-  await loginFrame.getByText('Usuario', { exact: false }).locator('xpath=following::input[1]').first().fill(USUARIO);
-  await loginFrame.getByText('Clave', { exact: false }).locator('xpath=following::input[1]').first().fill(PASSWORD);
-  await loginFrame.getByRole('button', { name: /OK/i }).first().click().catch(() =>
-    loginFrame.locator('input[type="submit"], input[type="button"]').filter({ hasText: /OK/i }).first().click());
+  if (!loginFrame) throw new Error('No encontré ningún input de contraseña en Login.aspx (ni en frames)');
+  const user = loginFrame.locator('xpath=(//input[@type="password"])[1]/preceding::input[not(@type="hidden")][1]').first();
+  if (!(await user.count().catch(() => 0))) throw new Error('Encontré el campo de clave pero no el de usuario en Login.aspx');
+  await user.fill(USUARIO);
+  await pass.fill(PASSWORD);
+  await loginFrame.getByRole('button', { name: /OK|Ingresar|Entrar/i }).first().click().catch(() =>
+    loginFrame.locator('input[type="submit"], input[type="button"], button').first().click());
   await page.waitForLoadState('domcontentloaded');
   await foto('01-tras-login');
   if (/Login\.aspx/i.test(page.url())) throw new Error('No se pudo iniciar sesión (sigue en Login.aspx) — revisar usuario/clave');
@@ -178,6 +186,14 @@ try {
   console.error('[kielsa] ERROR:', e.message);
   await corrida({ estado: 'error', fin_at: new Date().toISOString(), detalle: e.message.slice(0, 500) });
   await foto('99-error');
+  // Diagnóstico directo en el log de la corrida (los artefactos no siempre son accesibles):
+  try {
+    console.error('[kielsa] diag url:', page.url());
+    console.error('[kielsa] diag title:', await page.title().catch(() => '?'));
+    console.error('[kielsa] diag frames:', page.frames().map((f) => f.url()).join(' | '));
+    const html = await page.content().catch(() => '');
+    console.error('[kielsa] diag html (primeros 3000 car.):\n' + html.slice(0, 3000));
+  } catch {}
   process.exitCode = 1;
 } finally {
   await browser.close();
