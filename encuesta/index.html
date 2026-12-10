@@ -186,6 +186,7 @@
 <div class="tab-bar" id="tab-bar">
   <button class="tab-btn active" onclick="showTab('survey')">📋 Encuesta</button>
   <button class="tab-btn" onclick="showTab('dashboard')">📊 Dashboard</button>
+  <button class="tab-btn" onclick="showTab('faltan')">👥 Faltan</button>
   <button class="tab-btn" onclick="showTab('link')">🔗 Link</button>
   <button class="tab-btn" onclick="showTab('config')">⚙️ Config</button>
 </div>
@@ -391,6 +392,25 @@
 </div>
 
 <!-- ══════════ GENERAR LINK ══════════ -->
+<div id="screen-faltan" class="screen">
+  <div class="dash-top"><h2>Médicos pendientes por encuestar</h2></div>
+  <div class="refresh-row">
+    <select id="faltan-vm" class="input-field" onchange="loadFaltantes()">
+      <option value="">— Elige tu nombre —</option>
+      <option>Elsy Valencia</option>
+      <option>Fernando Urrutia</option>
+      <option>Kristel Madrid</option>
+      <option>Octavio Cruz</option>
+      <option>Osman Carbajal</option>
+      <option>Ricardo Flores</option>
+    </select>
+    <button class="refresh-btn" onclick="loadFaltantes()">↻ Actualizar</button>
+  </div>
+  <div id="faltan-resumen" style="font-size:13px;margin:8px 0"></div>
+  <input class="input-field" id="faltan-buscar" type="text" placeholder="🔍 Buscar por nombre…" oninput="renderFaltantes(this.value)" style="width:100%;margin-bottom:10px">
+  <div id="faltan-list"></div>
+</div>
+
 <div id="screen-link" class="screen">
   <div style="background:var(--blanco);border-radius:16px;padding:24px;box-shadow:0 2px 10px rgba(0,51,161,.06)">
     <h2 style="font-size:18px;font-weight:800;color:var(--azul);margin-bottom:6px">🔗 Generar link para médico</h2>
@@ -699,9 +719,10 @@ function showTab(tab) {
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
   document.getElementById('screen-'+tab).classList.add('active');
-  const idx = {survey:0,dashboard:1,link:2,config:3}[tab];
+  const idx = {survey:0,dashboard:1,faltan:2,link:3,config:4}[tab];
   document.querySelectorAll('.tab-btn')[idx].classList.add('active');
   if (tab==='dashboard') loadDashboard();
+  if (tab==='faltan') loadFaltantes();
 }
 
 // ══════════════════════════════════════
@@ -1034,6 +1055,56 @@ function newSurvey() {
 //  DASHBOARD
 // ══════════════════════════════════════
 let dashInterval = null;
+
+// ══════════════════════════════════════
+//  PESTAÑA FALTAN: médicos activos de un VM sin encuesta
+// ══════════════════════════════════════
+let faltanData = [], faltanTotal = 0, faltanHechos = 0;
+const sinAcento = s => (s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+
+async function loadFaltantes() {
+  const vm = document.getElementById('faltan-vm').value;
+  const out = document.getElementById('faltan-list');
+  faltanData = []; faltanTotal = 0; faltanHechos = 0;
+  if (!vm) {
+    document.getElementById('faltan-resumen').textContent = '';
+    out.innerHTML = '<p style="font-size:13px;color:#666">Elige tu nombre para ver tus médicos pendientes.</p>';
+    return;
+  }
+  if (!CFG.url || !CFG.key) { out.innerHTML = '<p style="font-size:13px">Configura Supabase primero.</p>'; return; }
+  out.innerHTML = '<p style="font-size:13px;color:#666">Cargando…</p>';
+  try {
+    const r = await fetch(sbRestUrl(`medicos_panel?status=eq.Activo&mr=eq.${encodeURIComponent(vm)}&select=id,nombre,ciudad,especialidad&order=nombre.asc`), {headers: sbHeaders()});
+    const meds = await r.json();
+    if (!Array.isArray(meds)) throw new Error('panel');
+    const hechos = new Set();
+    for (let i = 0; i < meds.length; i += 100) {
+      const chunk = meds.slice(i, i + 100).map(m => m.id).join(',');
+      const re = await fetch(sbRestUrl(`encuestas_v2?medico_id=in.(${chunk})&select=medico_id`), {headers: sbHeaders()});
+      const rows = await re.json();
+      if (!Array.isArray(rows)) throw new Error('encuestas');
+      rows.forEach(x => hechos.add(x.medico_id));
+    }
+    faltanTotal = meds.length;
+    faltanHechos = meds.filter(m => hechos.has(m.id)).length;
+    faltanData = meds.filter(m => !hechos.has(m.id));
+    renderFaltantes(document.getElementById('faltan-buscar').value);
+  } catch(e) {
+    out.innerHTML = '<p style="font-size:13px;color:#c62828">No se pudo cargar. Revisa tu conexión y vuelve a intentar.</p>';
+  }
+}
+
+function renderFaltantes(q = '') {
+  const list = faltanData.filter(m => sinAcento(m.nombre).includes(sinAcento(q)));
+  document.getElementById('faltan-resumen').innerHTML =
+    `<strong>${faltanData.length}</strong> pendientes · ${faltanHechos} encuestados de ${faltanTotal} activos`;
+  document.getElementById('faltan-list').innerHTML = list.length
+    ? list.map(m => `<div style="padding:9px 0;border-bottom:1px solid #e6e6e6">
+        <div style="font-weight:600;font-size:14px">${esc(m.nombre)}</div>
+        <div style="font-size:12px;color:#666">${esc(m.ciudad || '')}${m.especialidad ? ' · ' + esc(m.especialidad) : ''}</div>
+      </div>`).join('')
+    : '<p style="font-size:13px;color:#666">Sin resultados.</p>';
+}
 
 async function loadDashboard() {
   document.getElementById('dash-loading').style.display='block';
