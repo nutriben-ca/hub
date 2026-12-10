@@ -39,11 +39,11 @@ const EXCLUIR = new Set(['K099', 'K992', 'K993', 'K994', 'K995', 'K997']);
 // Descripción del portal -> id en cup_productos. Kielsa nombra "Pro-Ox" donde Farma Value/catálogo
 // interno dicen "Pro-Alfa" — por eso el regex de continuación/natal acepta ambas variantes.
 const PRODUCTOS = [
-  [/1 hidrolizada/i, 1], [/2 hidrolizada/i, 2], [/sin lactosa/i, 5], [/arroz hidrolizado/i, 12],
+  [/arroz hidrolizado/i, 12], [/hidrolizada\D*1/i, 1], [/hidrolizada\D*2/i, 2], [/1 hidrolizada/i, 1], [/2 hidrolizada/i, 2], [/sin lactosa/i, 5],
   [/bajo peso/i, 11], [/confort/i, 6],
   [/continuacion.*pro.?(alfa|ox).*1.*400/i, 9], [/continuacion.*pro.?(alfa|ox).*1.*800/i, 8],
   [/continuacion.*pro.?(alfa|ox).*2.*400/i, 9], [/continuacion.*pro.?(alfa|ox).*2.*800/i, 8],
-  [/crecimiento/i, 10], [/natal.*pro.?(alfa|ox).*400/i, 3], [/natal.*pro.?(alfa|ox).*800/i, 4], [/soja/i, 7],
+  [/crecimiento/i, 10], [/natal.*pro.?(alfa|ox).*400/i, 3], [/natal.*pro.?(alfa|ox).*800/i, 4], [/so[jy]a/i, 7],
 ];
 const idProducto = (nombre) => (PRODUCTOS.find(([re]) => re.test(nombre)) || [])[1];
 
@@ -218,7 +218,12 @@ try {
     const ult = Math.max(crudo.lastIndexOf(','), crudo.lastIndexOf('.'));
     const cant = Number(ult < 0 ? crudo : crudo.slice(0, ult).replace(/[.,]/g, '') + '.' + crudo.slice(ult + 1));
     if (!pid || isNaN(cant)) continue;
-    out.push({ codigo: suc, producto_id: pid, cantidad: Math.floor(cant), nombre });
+    // Varias presentaciones del portal caen en un mismo producto del catálogo (p. ej. Confort
+    // 400 y 800, Crecimiento 800 y 900). cup_cargar_inventario sobrescribe por (sucursal, producto),
+    // así que hay que sumarlas aquí o la última fila pisaría a la anterior.
+    const previa = out.find((f) => f.codigo === suc && f.producto_id === pid);
+    if (previa) previa.cantidad += Math.floor(cant);
+    else out.push({ codigo: suc, sucursal: c[iSuc], producto_id: pid, cantidad: Math.floor(cant), nombre });
   }
   paso(`${out.length} filas con producto y sucursal reconocidos (de ${lineas.length - 1} leídas del CSV)`);
   {
@@ -227,6 +232,8 @@ try {
     paso(`sucursales distintas: ${new Set(out.map((f) => f.codigo)).size}; unidades totales: ${out.reduce((a, f) => a + f.cantidad, 0)}`);
     for (const [n, u] of Object.entries(porProd)) paso(`  ${n} -> id ${idProducto(n)}: ${u} unidades`);
     const noRec = new Set(); for (const l of lineas.slice(1)) { const c = partir(l); if (!idProducto(c[iDesc] || '')) noRec.add(c[iDesc]); }
+    const sucs = [...new Map(out.map((f) => [f.codigo, f.sucursal])).values()].sort();
+    for (let i = 0; i < sucs.length; i += 8) paso(`SUC ${sucs.slice(i, i + 8).join(' ; ')}`);
     paso(`productos NO reconocidos: ${[...noRec].join(' / ') || 'ninguno'}`);
   }
   fs.writeFileSync(`${CAP}/kielsa-filas.json`, JSON.stringify(out, null, 2));
