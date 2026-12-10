@@ -223,18 +223,21 @@ try {
     // Varias presentaciones del portal caen en un mismo producto del catálogo (p. ej. Confort
     // 400 y 800, Crecimiento 800 y 900). cup_cargar_inventario sobrescribe por (sucursal, producto),
     // así que hay que sumarlas aquí o la última fila pisaría a la anterior.
-    const previa = out.find((f) => f.codigo === suc && f.producto_id === pid);
+    // La identidad de la sucursal es el texto completo ("K309 KIELSA ..."), no solo el código: el
+    // portal trae dos sucursales distintas con el código K309.
+    const sucTxt = (c[iSuc] || '').split(/\s+/).filter(Boolean).join(' ');
+    const previa = out.find((f) => f.sucursal === sucTxt && f.producto_id === pid);
     if (previa) previa.cantidad += Math.floor(cant);
-    else out.push({ codigo: suc, sucursal: c[iSuc], producto_id: pid, cantidad: Math.floor(cant), nombre });
+    else out.push({ codigo: suc, sucursal: sucTxt, producto_id: pid, cantidad: Math.floor(cant), nombre });
   }
   paso(`${out.length} filas con producto y sucursal reconocidos (de ${lineas.length - 1} leídas del CSV)`);
   {
     // Resumen en el log para validar la corrida sin descargar artefactos.
     const porProd = {}; for (const f of out) porProd[f.nombre] = (porProd[f.nombre] || 0) + f.cantidad;
-    paso(`sucursales distintas: ${new Set(out.map((f) => f.codigo)).size}; unidades totales: ${out.reduce((a, f) => a + f.cantidad, 0)}`);
+    paso(`sucursales distintas: ${new Set(out.map((f) => f.sucursal)).size}; unidades totales: ${out.reduce((a, f) => a + f.cantidad, 0)}`);
     for (const [n, u] of Object.entries(porProd)) paso(`  ${n} -> id ${idProducto(n)}: ${u} unidades`);
     const noRec = new Set(); for (const l of lineas.slice(1)) { const c = partir(l); if (!idProducto(c[iDesc] || '')) noRec.add(c[iDesc]); }
-    const sucs = [...new Map(out.map((f) => [f.codigo, f.sucursal])).values()].sort();
+    const sucs = [...new Set(out.map((f) => f.sucursal))].sort();
     for (let i = 0; i < sucs.length; i += 8) paso(`SUC ${sucs.slice(i, i + 8).join(' ; ')}`);
     paso(`productos NO reconocidos: ${[...noRec].join(' / ') || 'ninguno'}`);
   }
@@ -250,17 +253,26 @@ try {
     const sucs = await sb('cup_sucursales?select=id,codigo,nombre,nombre_sp&cadena=eq.Farmacias%20Kielsa&limit=2000');
     const porCodigo = new Map(sucs.map((x) => [x.codigo.toUpperCase(), x.id]));
     const porNombre = new Map(); for (const x of sucs) { porNombre.set(norm(x.nombre), x.id); if (x.nombre_sp) porNombre.set(norm(x.nombre_sp), x.id); }
-    const sinCruce = new Map(); const usadas = new Set();
+    const sinCruce = new Set(); const usadas = new Map(); const acum = new Map();
     const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Tegucigalpa' });
     for (const f of out) {
-      const id = porCodigo.get(f.codigo) || porNombre.get(norm(f.sucursal));
-      if (!id) { sinCruce.set(f.codigo, f.sucursal); continue; }
-      usadas.add(id);
-      lote.push({ sucursal_id: id, producto_id: f.producto_id, cantidad: f.cantidad, fuente: `Portal Kielsa · robot · lectura ${hoy}`, actualizado_at: new Date().toISOString() });
+      // Primero por nombre (distingue las dos K309); el código solo si el nombre no cruza.
+      const id = porNombre.get(norm(f.sucursal)) || porCodigo.get(f.codigo);
+      if (!id) { sinCruce.add(f.sucursal); continue; }
+      if (!usadas.has(id)) usadas.set(id, new Set());
+      usadas.get(id).add(f.sucursal);
+      // Dos sucursales del portal pueden caer en la misma de la cuponera (K116 y K148, ambas
+      // "Juticalpa Los Poetas"): se suman, porque la carga no admite dos filas con la misma llave.
+      const k = id + '|' + f.producto_id;
+      if (acum.has(k)) acum.get(k).cantidad += f.cantidad;
+      else acum.set(k, { sucursal_id: id, producto_id: f.producto_id, cantidad: f.cantidad, fuente: `Portal Kielsa · robot · lectura ${hoy}`, actualizado_at: new Date().toISOString() });
     }
-    rechazadas = out.length - lote.length;
-    paso(`sucursales cruzadas con la cuponera: ${usadas.size} de ${new Set(out.map((f) => f.codigo)).size}; filas a cargar: ${lote.length}; unidades: ${lote.reduce((a, r) => a + r.cantidad, 0)}`);
-    paso(`sucursales del portal SIN equivalente en la cuponera (${sinCruce.size}): ${[...sinCruce.values()].join(' ; ')}`);
+    lote = [...acum.values()];
+    const dobles = [...usadas.values()].filter((x) => x.size > 1).map((x) => [...x].join(' + '));
+    paso(`sucursales del portal que comparten una misma sucursal de la cuponera (se suman): ${dobles.join(' ; ') || 'ninguna'}`);
+    rechazadas = sinCruce.size;
+    paso(`sucursales cruzadas con la cuponera: ${usadas.size} de ${new Set(out.map((f) => f.sucursal)).size} del portal; filas a cargar: ${lote.length}; unidades: ${lote.reduce((a, r) => a + r.cantidad, 0)}`);
+    paso(`sucursales del portal SIN equivalente en la cuponera (${sinCruce.size}): ${[...sinCruce].join(' ; ')}`);
     paso(`sucursales Kielsa de la cuponera que NO vinieron en el portal: ${sucs.filter((x) => !usadas.has(x.id)).map((x) => x.codigo + ' ' + x.nombre).join(' ; ') || 'ninguna'}`);
     if (usadas.size < 200) throw new Error(`Solo cruzaron ${usadas.size} sucursales con la cuponera; se esperan más de 200. No se escribe nada.`);
   }
