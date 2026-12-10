@@ -197,7 +197,12 @@ try {
   const sep = (lineas[0].match(/;/g) || []).length > (lineas[0].match(/,/g) || []).length ? ';' : ',';
   const partir = (l) => { const o = []; let c = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === sep && !q) { o.push(c); c = ''; } else c += ch; } o.push(c); return o.map((x) => x.trim()); };
   const cab = partir(lineas[0]).map((x) => x.toLowerCase());
-  const iSuc = cab.indexOf('sucursal'), iDesc = cab.indexOf('descripción') >= 0 ? cab.indexOf('descripción') : cab.indexOf('descripcion'), iExist = cab.indexOf('existencia');
+  // El CSV de SSRS usa los nombres internos de los campos (suc_nombre, articulo_nombre,
+  // axb_existencia1), no los títulos visibles (Sucursal, Descripción, Existencia). Aceptamos ambos.
+  const col = (...res) => cab.findIndex((h) => res.some((re) => re.test(h)));
+  const iSuc = col(/^suc/, /sucursal/), iDesc = col(/articulo_nombre/, /descripci[oó]n/), iExist = col(/existencia/);
+  paso(`CSV: ${lineas.length - 1} líneas; cabecera = ${cab.join(' | ')}`);
+  paso(`CSV muestra: ${lineas.slice(1, 4).join('  ||  ').slice(0, 400)}`);
   if (iSuc < 0 || iDesc < 0 || iExist < 0) throw new Error(`No reconozco las columnas del CSV exportado: ${cab.join(' | ')}`);
 
   const out = [];
@@ -207,11 +212,23 @@ try {
     if (!suc || EXCLUIR.has(suc)) continue;
     const nombre = c[iDesc] || '';
     const pid = idProducto(nombre);
-    const cant = Number((c[iExist] || '').replace(/\./g, '').replace(/,/g, '.').replace(/[^\d.-]/g, ''));
+    // Existencia viene con 3 decimales ("5,000" o "5.000" = 5 unidades). El último separador es
+    // el decimal; cualquier otro separador anterior es de miles.
+    const crudo = (c[iExist] || '').replace(/[^\d.,-]/g, '');
+    const ult = Math.max(crudo.lastIndexOf(','), crudo.lastIndexOf('.'));
+    const cant = Number(ult < 0 ? crudo : crudo.slice(0, ult).replace(/[.,]/g, '') + '.' + crudo.slice(ult + 1));
     if (!pid || isNaN(cant)) continue;
     out.push({ codigo: suc, producto_id: pid, cantidad: Math.floor(cant), nombre });
   }
   paso(`${out.length} filas con producto y sucursal reconocidos (de ${lineas.length - 1} leídas del CSV)`);
+  {
+    // Resumen en el log para validar la corrida sin descargar artefactos.
+    const porProd = {}; for (const f of out) porProd[f.nombre] = (porProd[f.nombre] || 0) + f.cantidad;
+    paso(`sucursales distintas: ${new Set(out.map((f) => f.codigo)).size}; unidades totales: ${out.reduce((a, f) => a + f.cantidad, 0)}`);
+    for (const [n, u] of Object.entries(porProd)) paso(`  ${n} -> id ${idProducto(n)}: ${u} unidades`);
+    const noRec = new Set(); for (const l of lineas.slice(1)) { const c = partir(l); if (!idProducto(c[iDesc] || '')) noRec.add(c[iDesc]); }
+    paso(`productos NO reconocidos: ${[...noRec].join(' / ') || 'ninguno'}`);
+  }
   fs.writeFileSync(`${CAP}/kielsa-filas.json`, JSON.stringify(out, null, 2));
 
   if (out.length < 50) throw new Error(`Muy pocas filas reconocidas (${out.length}) — revisar selectores/capturas antes de confiar en esta corrida`);
