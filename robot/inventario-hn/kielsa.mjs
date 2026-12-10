@@ -117,13 +117,40 @@ try {
   const selLab = page.locator('select').first();
   await selLab.selectOption({ label: 'NUTRIBEN' }).catch(() => {});
 
-  // Zona e Item: combos de checkboxes ("Select All" + lista). Abrimos cada uno y marcamos "(Select All)".
+  // Zona e Item: parámetros multivalor de ReportViewer 2010. Cada uno es una caja de texto
+  // (title "Zona place holder" / "Item place holder") seguida de un botón (title "Select a value")
+  // que abre una lista de checkboxes. La corrida real del 10-dic mostró que quedaban vacíos, así
+  // que aquí se marcan de forma explícita y se verifica que la caja ya no esté vacía.
+  // Zona: igual que en el video de Fernando, todas menos CENTRO DISTRIBUCIÓN. Item: todos.
+  const esperarVisor = async () => {
+    await page.waitForLoadState('networkidle').catch(() => {});
+    await page.waitForFunction(() => { const rv = window.$find && window.$find('ReportViewer1'); return !rv || !rv.get_isLoading(); }, null, { timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(800);
+  };
   for (const etiqueta of ['Zona', 'Item']) {
-    const combo = page.getByText(etiqueta, { exact: true }).locator('xpath=following::*[contains(@class,"dropdown") or self::select][1]');
-    await combo.click().catch(() => {});
-    const selectAll = page.getByText('(Select All)', { exact: false }).first();
-    if (await selectAll.count()) await selectAll.click().catch(() => {});
-    await page.keyboard.press('Escape').catch(() => {});
+    const caja = page.locator(`[title="${etiqueta} place holder"]`).first();
+    const boton = caja.locator('xpath=following::*[@title="Select a value"][1]');
+    await boton.click();
+    await page.waitForTimeout(700);
+    const marcados = await page.evaluate((etq) => {
+      const visibles = [...document.querySelectorAll('input[type="checkbox"]')].filter((c) => c.offsetParent !== null);
+      const texto = (c) => ((c.labels && c.labels[0] && c.labels[0].innerText) || (c.parentElement && c.parentElement.innerText) || '').trim();
+      const out = [];
+      for (const c of visibles) {
+        const t = texto(c);
+        const quiero = etq === 'Item' ? /select all/i.test(t) : !/select all/i.test(t) && !/distribuc/i.test(t);
+        if (quiero && !c.checked) c.click();
+        if (quiero) out.push(t);
+      }
+      return { vistos: visibles.map(texto), marcados: out };
+    }, etiqueta);
+    paso(`${etiqueta}: opciones vistas = ${marcados.vistos.length}; marcadas = ${marcados.marcados.slice(0, 6).join(' / ')}`);
+    if (!marcados.marcados.length) throw new Error(`No pude marcar ninguna opción en el filtro ${etiqueta}`);
+    await boton.click().catch(() => {}); // cierra la lista (dispara el postback si el parámetro es en cascada)
+    await esperarVisor();
+    const valor = await caja.inputValue().catch(() => '');
+    paso(`${etiqueta} quedó en: ${valor.slice(0, 80) || '(vacío)'}`);
+    if (!valor.trim()) throw new Error(`El filtro ${etiqueta} quedó vacío después de marcarlo`);
   }
   await foto('03-filtros-todo');
 
@@ -220,6 +247,7 @@ try {
       return `ReportViewer1 isLoading=${carga}`;
     }).catch((e) => 'error: ' + e.message);
     console.error('[kielsa] diag visor:', rvEstado);
+    console.error('[kielsa] diag filtros html:', await page.evaluate(() => { const e = document.querySelector('[title="Zona place holder"]'); const t = e && e.closest('table') && (e.closest('table').parentElement.closest('table') || e.closest('table')); return t ? t.outerHTML.replace(/\s+/g, ' ').slice(0, 5000) : 'sin filtros'; }).catch((x) => 'error: ' + x.message));
     console.error('[kielsa] diag titles:', (await page.$$eval('[title]', (els) => els.map((e) => e.getAttribute('title')).filter(Boolean)).catch(() => [])).slice(0, 40).join(' | '));
     const texto = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ')).catch(() => '');
     console.error('[kielsa] diag texto visible (primeros 2000 car.):', texto.slice(0, 2000));
