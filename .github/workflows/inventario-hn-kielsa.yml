@@ -7,6 +7,9 @@ on:
         description: "1 = solo leer y guardar capturas, 0 = además cargar a Supabase"
         required: false
         default: "1"
+      corrida_id:
+        description: "Id en cup_corridas (lo envía el botón del hub); vacío si es manual"
+        required: false
   schedule:
     - cron: "10 11 * * *" # 5:10 a. m. Honduras
 
@@ -33,6 +36,7 @@ jobs:
           KIELSA_USUARIO: ${{ secrets.KIELSA_USUARIO }}
           KIELSA_PASSWORD: ${{ secrets.KIELSA_PASSWORD }}
           DRY_RUN: ${{ github.event.inputs.dry_run || '1' }}
+          CORRIDA_ID: ${{ github.event.inputs.corrida_id }}
           SUPABASE_URL: ${{ secrets.INVSV_SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.INVSV_SUPABASE_SERVICE_KEY }}
       - if: always()

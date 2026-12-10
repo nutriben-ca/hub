@@ -36,10 +36,33 @@ regex acepta ambas formas.
 `INVSV_SUPABASE_URL` / `INVSV_SUPABASE_SERVICE_KEY` (se reutilizan — mismo proyecto Supabase que
 `cup_inventario`).
 
+## Botón "Actualizar ahora" en la consola
+
+La pestaña "Inventario y desabasto" de la cuponera (solo admins) tiene un botón que pide una
+corrida a demanda de los dos robots, con freno de 1 hora entre actualizaciones (y bloqueo de 40
+min mientras una corrida está en curso). Funciona igual que el botón de "Dónde hay Nutribén":
+
+- Tabla `cup_corridas` (misma base que `cup_inventario`): una fila por corrida, con `cadena`
+  (`ahorro`/`kielsa`), `estado` (`pendiente`/`corriendo`/`ok`/`error`), tiempos y `detalle`.
+  Lectura permitida a `authenticated` vía `cup_es_equipo()` (mismo esquema que `cup_inventario`).
+- Función Edge `cup-corrida` (Supabase, proyecto `lzljnszgqjxxufpkcolv`): valida el freno, inserta
+  una fila `pendiente` por cadena y dispara `inventario-hn-ahorro.yml` / `inventario-hn-kielsa.yml`
+  vía la API de GitHub (reutiliza el secreto `INVSV_GH_TOKEN` que ya existe para `inventario-sv`).
+  Pasa `corrida_id` a cada workflow para que el robot reporte su propio avance.
+- `ahorro.mjs` y `kielsa.mjs` actualizan su fila en `cup_corridas` al empezar, al terminar bien
+  (con cuántas filas cargó) y si fallan (con el mensaje de error) — así el botón sabe cuándo
+  volver a habilitarse y qué mostrar.
+
+**Modo de escritura del botón**: mientras no se valide lo de arriba (DRY_RUN manual + sucursales
+dadas de alta), `cup-corrida` dispara los workflows en modo prueba (no escribe inventario) —
+controlado por el secreto de función `CUP_INV_DRY_RUN` (ausente = `"1"`, modo prueba). Para pasar
+a real, cambiar ese secreto a `"0"` en el proyecto Supabase (no hace falta volver a desplegar la
+función ni tocar los workflows).
+
 ## Pendiente de confirmar con Fernando antes de ir a producción
 
 - Que las sucursales de Ahorro (`FA00`…) y de Kielsa (`K0xx`…) ya existan en `cup_sucursales` con
   esos códigos — si no, `cup_cargar_inventario` las va a rechazar y hay que darlas de alta primero.
 - Si hay más sucursales "no reales" (administrativas) que las vistas en las capturas del 10-dic.
-- Horario de corrida diaria y si se quiere un botón manual en el hub como el de "Dónde hay
-  Nutribén" (eso implicaría una función Supabase tipo `invsv-corrida` — no se construyó aquí).
+- Cuándo cambiar `CUP_INV_DRY_RUN` a `"0"` (y el `default` de `dry_run` de ambos workflows) para
+  dejar de estar en modo prueba, tanto para el cron diario como para el botón del hub.

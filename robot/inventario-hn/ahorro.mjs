@@ -23,7 +23,9 @@ const PASSWORD = env('AHORRO_PASSWORD');
 const DRY_RUN = (process.env.DRY_RUN || '1') !== '0';
 const SB_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY || '';
-if (!DRY_RUN && (!SB_URL || !SB_KEY)) throw new Error('Faltan SUPABASE_URL o SUPABASE_SERVICE_KEY para la carga real');
+const SB_OK = !!(SB_URL && SB_KEY);
+if (!DRY_RUN && !SB_OK) throw new Error('Faltan SUPABASE_URL o SUPABASE_SERVICE_KEY para la carga real');
+let corridaId = (process.env.CORRIDA_ID || '').trim();
 const CAP = 'capturas';
 fs.mkdirSync(CAP, { recursive: true });
 
@@ -51,6 +53,17 @@ async function sb(path, { method = 'GET', body, prefer } = {}) {
   const t = await r.text();
   return t ? JSON.parse(t) : null;
 }
+async function corrida(patch) {
+  if (!SB_OK) return;
+  try {
+    if (!corridaId) {
+      const [row] = await sb('cup_corridas', { method: 'POST', prefer: 'return=representation', body: { cadena: 'ahorro', origen: DRY_RUN ? 'manual prueba' : 'programada', ...patch } });
+      corridaId = String(row.id);
+    } else {
+      await sb(`cup_corridas?id=eq.${corridaId}`, { method: 'PATCH', body: patch });
+    }
+  } catch (e) { console.error('[ahorro] no se pudo actualizar cup_corridas:', e.message); }
+}
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ locale: 'es-HN', timezoneId: 'America/Tegucigalpa', viewport: { width: 1400, height: 1000 } });
@@ -59,6 +72,7 @@ page.setDefaultTimeout(20000);
 const foto = (n) => page.screenshot({ path: `${CAP}/ahorro-${n}.png`, fullPage: true }).catch(() => {});
 
 try {
+  await corrida({ estado: 'corriendo', inicio_at: new Date().toISOString() });
   paso('login');
   await page.goto(`${BASE}/index.php`, { waitUntil: 'domcontentloaded' });
   // Campos vistos: ícono de usuario + input, ícono de candado + input, botón "Ingresar".
@@ -98,6 +112,7 @@ try {
 
   if (out.length < 50) throw new Error(`Muy pocas filas reconocidas (${out.length}) — revisar selectores/capturas antes de confiar en esta corrida`);
 
+  let cargadas = 0, rechazadas = 0;
   if (DRY_RUN) {
     paso('DRY_RUN=1: no se escribió nada en Supabase. Revisar capturas/ahorro-filas.json.');
   } else {
@@ -112,13 +127,16 @@ try {
       method: 'POST',
       body: { p_filas, p_fuente: 'Robot Ahorro' },
     });
-    paso(`cargadas: ${r?.cargadas ?? '?'} · rechazadas: ${r?.rechazadas?.length ?? 0}`);
+    cargadas = r?.cargadas ?? 0; rechazadas = r?.rechazadas?.length ?? 0;
+    paso(`cargadas: ${cargadas} · rechazadas: ${rechazadas}`);
     if (r?.rechazadas?.length) fs.writeFileSync(`${CAP}/ahorro-rechazadas.json`, JSON.stringify(r.rechazadas, null, 2));
   }
 
+  await corrida({ estado: 'ok', fin_at: new Date().toISOString(), filas: cargadas, detalle: DRY_RUN ? `dry run · ${out.length} filas leídas` : `${cargadas} cargadas, ${rechazadas} rechazadas` });
   paso('listo');
 } catch (e) {
   console.error('[ahorro] ERROR:', e.message);
+  await corrida({ estado: 'error', fin_at: new Date().toISOString(), detalle: e.message.slice(0, 500) });
   await foto('99-error');
   process.exitCode = 1;
 } finally {
