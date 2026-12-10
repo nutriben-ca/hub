@@ -1,0 +1,175 @@
+// Robot de inventario Nutribén en Farmacias Kielsa (Honduras), desde proveedoreshn.kielsa.com:8055.
+// Entra con KIELSA_USUARIO / KIELSA_PASSWORD (secretos de GitHub), abre el "Reporte de Saldos
+// Detallado" (SaldosDetallados.aspx, visor SSRS clásico) con Laboratorio=NUTRIBEN, Zona=todas e
+// Item=todos, lo exporta a CSV y carga el resultado en cup_inventario vía cup_cargar_inventario
+// (el mismo RPC que usa la carga manual de CSV en la consola).
+//
+// IMPORTANTE: escrito a partir de capturas de pantalla (incluye un grabado del flujo real hasta
+// "View Report" y la exportación a CSV), no de una corrida automatizada contra el portal. El visor
+// es un ReportViewer de SSRS con ids de control largos y variables entre instalaciones, así que los
+// selectores aquí usan texto visible (Laboratorio/Zona/Item/View Report), no ids — más robusto pero
+// sin garantía total. La primera corrida debe ser con DRY_RUN=1 y revisar las capturas.
+//
+// DRY_RUN=1 (por defecto): entra, genera el reporte, guarda capturas y el CSV exportado. No escribe nada.
+// DRY_RUN=0: además llama cup_cargar_inventario con las filas leídas del CSV.
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+
+const BASE = 'https://proveedoreshn.kielsa.com:8055';
+const env = (k, req = true) => {
+  const v = (process.env[k] || '').trim();
+  if (!v && req) throw new Error(`Falta el secreto ${k}`);
+  return v;
+};
+const USUARIO = env('KIELSA_USUARIO');
+const PASSWORD = env('KIELSA_PASSWORD');
+const DRY_RUN = (process.env.DRY_RUN || '1') !== '0';
+const SB_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+const SB_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+const SB_OK = !!(SB_URL && SB_KEY);
+if (!DRY_RUN && !SB_OK) throw new Error('Faltan SUPABASE_URL o SUPABASE_SERVICE_KEY para la carga real');
+let corridaId = (process.env.CORRIDA_ID || '').trim();
+const CAP = 'capturas';
+fs.mkdirSync(CAP, { recursive: true });
+
+// "K011 KIELSA COMAYAGUA METROPLAZA" -> "K011". Vistos también 99 (TGU Cerro Grande) y 992-997
+// (visita médica, gastos regionales, tesorería, proyectos especiales) que no son punto de venta.
+const EXCLUIR = new Set(['K099', 'K992', 'K993', 'K994', 'K995', 'K997']);
+
+// Descripción del portal -> id en cup_productos. Kielsa nombra "Pro-Ox" donde Farma Value/catálogo
+// interno dicen "Pro-Alfa" — por eso el regex de continuación/natal acepta ambas variantes.
+const PRODUCTOS = [
+  [/1 hidrolizada/i, 1], [/2 hidrolizada/i, 2], [/sin lactosa/i, 5], [/arroz hidrolizado/i, 12],
+  [/bajo peso/i, 11], [/confort/i, 6],
+  [/continuacion.*pro.?(alfa|ox).*1.*400/i, 9], [/continuacion.*pro.?(alfa|ox).*1.*800/i, 8],
+  [/continuacion.*pro.?(alfa|ox).*2.*400/i, 9], [/continuacion.*pro.?(alfa|ox).*2.*800/i, 8],
+  [/crecimiento/i, 10], [/natal.*pro.?(alfa|ox).*400/i, 3], [/natal.*pro.?(alfa|ox).*800/i, 4], [/soja/i, 7],
+];
+const idProducto = (nombre) => (PRODUCTOS.find(([re]) => re.test(nombre)) || [])[1];
+
+const paso = (m) => console.log(`[kielsa] ${m}`);
+async function sb(path, { method = 'GET', body, prefer } = {}) {
+  const r = await fetch(`${SB_URL}/rest/v1/${path}`, {
+    method,
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!r.ok) throw new Error(`Supabase ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
+}
+async function corrida(patch) {
+  if (!SB_OK) return;
+  try {
+    if (!corridaId) {
+      const [row] = await sb('cup_corridas', { method: 'POST', prefer: 'return=representation', body: { cadena: 'kielsa', origen: DRY_RUN ? 'manual prueba' : 'programada', ...patch } });
+      corridaId = String(row.id);
+    } else {
+      await sb(`cup_corridas?id=eq.${corridaId}`, { method: 'PATCH', body: patch });
+    }
+  } catch (e) { console.error('[kielsa] no se pudo actualizar cup_corridas:', e.message); }
+}
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ locale: 'es-HN', timezoneId: 'America/Tegucigalpa', viewport: { width: 1400, height: 1000 }, acceptDownloads: true });
+const page = await ctx.newPage();
+page.setDefaultTimeout(25000);
+const foto = (n) => page.screenshot({ path: `${CAP}/kielsa-${n}.png`, fullPage: true }).catch(() => {});
+
+try {
+  await corrida({ estado: 'corriendo', inicio_at: new Date().toISOString() });
+  paso('login');
+  await page.goto(`${BASE}/Login.aspx`, { waitUntil: 'domcontentloaded' });
+  await page.getByText('Usuario', { exact: false }).locator('xpath=following::input[1]').first().fill(USUARIO);
+  await page.getByText('Clave', { exact: false }).locator('xpath=following::input[1]').first().fill(PASSWORD);
+  await page.getByRole('button', { name: /OK/i }).first().click().catch(() =>
+    page.locator('input[type="submit"], input[type="button"]').filter({ hasText: /OK/i }).first().click());
+  await page.waitForLoadState('domcontentloaded');
+  await foto('01-tras-login');
+  if (/Login\.aspx/i.test(page.url())) throw new Error('No se pudo iniciar sesión (sigue en Login.aspx) — revisar usuario/clave');
+
+  paso('abriendo Reporte de Saldos Detallado');
+  await page.goto(`${BASE}/SaldosDetallados.aspx`, { waitUntil: 'domcontentloaded' });
+  // Panel "Habilitar Reporte" colapsado al entrar.
+  const habilitar = page.getByText('Habilitar Reporte', { exact: false }).first();
+  if (await habilitar.count()) await habilitar.click().catch(() => {});
+  await page.waitForTimeout(1000);
+  await foto('02-filtros');
+
+  // Laboratorio: <select> simple, ya trae NUTRIBEN.
+  const selLab = page.locator('select').first();
+  await selLab.selectOption({ label: 'NUTRIBEN' }).catch(() => {});
+
+  // Zona e Item: combos de checkboxes ("Select All" + lista). Abrimos cada uno y marcamos "(Select All)".
+  for (const etiqueta of ['Zona', 'Item']) {
+    const combo = page.getByText(etiqueta, { exact: true }).locator('xpath=following::*[contains(@class,"dropdown") or self::select][1]');
+    await combo.click().catch(() => {});
+    const selectAll = page.getByText('(Select All)', { exact: false }).first();
+    if (await selectAll.count()) await selectAll.click().catch(() => {});
+    await page.keyboard.press('Escape').catch(() => {});
+  }
+  await foto('03-filtros-todo');
+
+  await page.getByRole('button', { name: /View Report/i }).click();
+  await page.waitForSelector('table', { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  await foto('04-reporte');
+
+  paso('exportando a CSV');
+  // Ícono de exportar (disco) junto a la barra de navegación del visor -> menú -> "CSV (delimitado por comas)".
+  const exportBtn = page.locator('[title*="xport" i], img[title*="xport" i]').first();
+  await exportBtn.click();
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout: 20000 }),
+    page.getByText('CSV (delimitado por comas)', { exact: false }).click(),
+  ]);
+  const csvPath = `${CAP}/kielsa-reporte.csv`;
+  await download.saveAs(csvPath);
+
+  const csv = fs.readFileSync(csvPath, 'utf8').replace(/^﻿/, '');
+  const lineas = csv.split(/\r?\n/).filter((l) => l.trim());
+  const sep = (lineas[0].match(/;/g) || []).length > (lineas[0].match(/,/g) || []).length ? ';' : ',';
+  const partir = (l) => { const o = []; let c = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === sep && !q) { o.push(c); c = ''; } else c += ch; } o.push(c); return o.map((x) => x.trim()); };
+  const cab = partir(lineas[0]).map((x) => x.toLowerCase());
+  const iSuc = cab.indexOf('sucursal'), iDesc = cab.indexOf('descripción') >= 0 ? cab.indexOf('descripción') : cab.indexOf('descripcion'), iExist = cab.indexOf('existencia');
+  if (iSuc < 0 || iDesc < 0 || iExist < 0) throw new Error(`No reconozco las columnas del CSV exportado: ${cab.join(' | ')}`);
+
+  const out = [];
+  for (const l of lineas.slice(1)) {
+    const c = partir(l);
+    const suc = (c[iSuc] || '').match(/^(K\d+)/i)?.[1]?.toUpperCase();
+    if (!suc || EXCLUIR.has(suc)) continue;
+    const nombre = c[iDesc] || '';
+    const pid = idProducto(nombre);
+    const cant = Number((c[iExist] || '').replace(/\./g, '').replace(/,/g, '.').replace(/[^\d.-]/g, ''));
+    if (!pid || isNaN(cant)) continue;
+    out.push({ codigo: suc, producto_id: pid, cantidad: Math.floor(cant), nombre });
+  }
+  paso(`${out.length} filas con producto y sucursal reconocidos (de ${lineas.length - 1} leídas del CSV)`);
+  fs.writeFileSync(`${CAP}/kielsa-filas.json`, JSON.stringify(out, null, 2));
+
+  if (out.length < 50) throw new Error(`Muy pocas filas reconocidas (${out.length}) — revisar selectores/capturas antes de confiar en esta corrida`);
+
+  let cargadas = 0, rechazadas = 0;
+  if (DRY_RUN) {
+    paso('DRY_RUN=1: no se escribió nada en Supabase. Revisar capturas/kielsa-filas.json y kielsa-reporte.csv.');
+  } else {
+    const prods = await sb('cup_productos?select=id,nombre');
+    const porProducto = Object.fromEntries(prods.map((p) => [p.id, p.nombre]));
+    const p_filas = out.map((f) => ({ codigo: f.codigo, producto: porProducto[f.producto_id], cantidad: f.cantidad }));
+    const r = await sb('rpc/cup_cargar_inventario', { method: 'POST', body: { p_filas, p_fuente: 'Robot Kielsa' } });
+    cargadas = r?.cargadas ?? 0; rechazadas = r?.rechazadas?.length ?? 0;
+    paso(`cargadas: ${cargadas} · rechazadas: ${rechazadas}`);
+    if (r?.rechazadas?.length) fs.writeFileSync(`${CAP}/kielsa-rechazadas.json`, JSON.stringify(r.rechazadas, null, 2));
+  }
+
+  await corrida({ estado: 'ok', fin_at: new Date().toISOString(), filas: cargadas, detalle: DRY_RUN ? `dry run · ${out.length} filas leídas` : `${cargadas} cargadas, ${rechazadas} rechazadas` });
+  paso('listo');
+} catch (e) {
+  console.error('[kielsa] ERROR:', e.message);
+  await corrida({ estado: 'error', fin_at: new Date().toISOString(), detalle: e.message.slice(0, 500) });
+  await foto('99-error');
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

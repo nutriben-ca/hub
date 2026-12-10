@@ -1,0 +1,48 @@
+name: Inventario HN (Farmacias del Ahorro)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "1 = solo leer y guardar capturas, 0 = además cargar a Supabase"
+        required: false
+        default: "1"
+      corrida_id:
+        description: "Id en cup_corridas (lo envía el botón del hub); vacío si es manual"
+        required: false
+  schedule:
+    - cron: "0 11 * * *" # 5:00 a. m. Honduras
+
+concurrency:
+  group: inventario-hn-ahorro
+  cancel-in-progress: false
+
+jobs:
+  ahorro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: robot/inventario-hn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node ahorro.mjs
+        env:
+          AHORRO_USUARIO: ${{ secrets.AHORRO_USUARIO }}
+          AHORRO_PASSWORD: ${{ secrets.AHORRO_PASSWORD }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || '1' }}
+          CORRIDA_ID: ${{ github.event.inputs.corrida_id }}
+          SUPABASE_URL: ${{ secrets.INVSV_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.INVSV_SUPABASE_SERVICE_KEY }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-ahorro
+          path: robot/inventario-hn/capturas
+          if-no-files-found: ignore
+          retention-days: 5
