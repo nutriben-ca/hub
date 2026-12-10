@@ -128,17 +128,31 @@ try {
   await foto('03-filtros-todo');
 
   await page.getByRole('button', { name: /View Report/i }).click();
-  await page.waitForSelector('table', { timeout: 30000 });
+  // El visor SSRS clásico renderiza el contenido del reporte dentro de un frame interno del
+  // propio ReportViewer (no necesariamente navegable / con URL propia) — por eso hay que buscar
+  // la tabla en cualquier frame de la página, no solo en la principal.
+  const reportFrame = await (async () => {
+    const limite = Date.now() + 45000;
+    while (Date.now() < limite) {
+      for (const f of [page.mainFrame(), ...page.frames()]) {
+        if (await f.locator('table').count().catch(() => 0)) return f;
+      }
+      await page.waitForTimeout(1000);
+    }
+    return null;
+  })();
+  if (!reportFrame) throw new Error('No apareció ninguna tabla tras "View Report" en 45s (ni en la página ni en sus frames)');
   await page.waitForTimeout(1500);
   await foto('04-reporte');
 
   paso('exportando a CSV');
   // Ícono de exportar (disco) junto a la barra de navegación del visor -> menú -> "CSV (delimitado por comas)".
-  const exportBtn = page.locator('[title*="xport" i], img[title*="xport" i]').first();
+  // La barra de herramientas del ReportViewer suele vivir en el mismo frame que la tabla del reporte.
+  const exportBtn = reportFrame.locator('[title*="xport" i], img[title*="xport" i]').first();
   await exportBtn.click();
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 20000 }),
-    page.getByText('CSV (delimitado por comas)', { exact: false }).click(),
+    reportFrame.getByText('CSV (delimitado por comas)', { exact: false }).click(),
   ]);
   const csvPath = `${CAP}/kielsa-reporte.csv`;
   await download.saveAs(csvPath);
@@ -190,9 +204,14 @@ try {
   try {
     console.error('[kielsa] diag url:', page.url());
     console.error('[kielsa] diag title:', await page.title().catch(() => '?'));
-    console.error('[kielsa] diag frames:', page.frames().map((f) => f.url()).join(' | '));
+    const frames = [page.mainFrame(), ...page.frames()];
+    console.error('[kielsa] diag frames:', frames.map((f) => f.url() || '(sin url)').join(' | '));
+    for (const [i, f] of frames.entries()) {
+      const nTablas = await f.locator('table').count().catch(() => -1);
+      console.error(`[kielsa] diag frame#${i} tablas=${nTablas}`);
+    }
     const html = await page.content().catch(() => '');
-    console.error('[kielsa] diag html (primeros 3000 car.):\n' + html.slice(0, 3000));
+    console.error('[kielsa] diag html (primeros 6000 car.):\n' + html.slice(0, 6000));
   } catch {}
   process.exitCode = 1;
 } finally {
