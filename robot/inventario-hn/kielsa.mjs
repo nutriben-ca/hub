@@ -80,10 +80,19 @@ try {
   await corrida({ estado: 'corriendo', inicio_at: new Date().toISOString() });
   paso('login');
   await page.goto(`${BASE}/Login.aspx`, { waitUntil: 'domcontentloaded' });
-  await page.getByText('Usuario', { exact: false }).locator('xpath=following::input[1]').first().fill(USUARIO);
-  await page.getByText('Clave', { exact: false }).locator('xpath=following::input[1]').first().fill(PASSWORD);
-  await page.getByRole('button', { name: /OK/i }).first().click().catch(() =>
-    page.locator('input[type="submit"], input[type="button"]').filter({ hasText: /OK/i }).first().click());
+  // Login.aspx es un frameset clásico (dos frames con el mismo encabezado "FARMACIAS Kielsa"
+  // visibles lado a lado en la captura) — el formulario vive en un <frame>, no en la página
+  // principal, así que hay que buscar el campo "Usuario" en cada frame hasta encontrarlo.
+  await page.waitForTimeout(500);
+  let loginFrame = null;
+  for (const f of page.frames()) {
+    if (await f.getByText('Usuario', { exact: false }).count().catch(() => 0)) { loginFrame = f; break; }
+  }
+  if (!loginFrame) throw new Error('No encontré el campo "Usuario" en ningún frame de Login.aspx');
+  await loginFrame.getByText('Usuario', { exact: false }).locator('xpath=following::input[1]').first().fill(USUARIO);
+  await loginFrame.getByText('Clave', { exact: false }).locator('xpath=following::input[1]').first().fill(PASSWORD);
+  await loginFrame.getByRole('button', { name: /OK/i }).first().click().catch(() =>
+    loginFrame.locator('input[type="submit"], input[type="button"]').filter({ hasText: /OK/i }).first().click());
   await page.waitForLoadState('domcontentloaded');
   await foto('01-tras-login');
   if (/Login\.aspx/i.test(page.url())) throw new Error('No se pudo iniciar sesión (sigue en Login.aspx) — revisar usuario/clave');
