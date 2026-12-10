@@ -251,13 +251,33 @@ try {
   if (SB_OK) {
     const norm = (t) => (t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^K\d+\s+/, '').replace(/[^A-Z0-9 ]/g, ' ').replace(/\bKIELSA\b/g, '').split(/\s+/).filter(Boolean).join(' ');
     const sucs = await sb('cup_sucursales?select=id,codigo,nombre,nombre_sp&cadena=eq.Farmacias%20Kielsa&limit=2000');
-    const porCodigo = new Map(sucs.map((x) => [x.codigo.toUpperCase(), x.id]));
-    const porNombre = new Map(); for (const x of sucs) { porNombre.set(norm(x.nombre), x.id); if (x.nombre_sp) porNombre.set(norm(x.nombre_sp), x.id); }
+    const porCodigo = new Map(sucs.map((x) => [x.codigo.toUpperCase(), x]));
+    const idsPorNombre = new Map();
+    for (const x of sucs) for (const n of new Set([norm(x.nombre), norm(x.nombre_sp)])) {
+      if (!n) continue;
+      if (!idsPorNombre.has(n)) idsPorNombre.set(n, []);
+      idsPorNombre.get(n).push(x.id);
+    }
+    // Paso 1: coincidencia exacta de código Y nombre. Esas sucursales de la cuponera quedan
+    // reservadas, para que otra sucursal del portal con el mismo nombre no se las lleve
+    // (K116 y K148 se llaman igual en el portal y son dos tiendas distintas).
+    const reservado = new Map();
+    for (const f of out) {
+      const fila = porCodigo.get(f.codigo);
+      if (fila && [norm(fila.nombre), norm(fila.nombre_sp)].includes(norm(f.sucursal))) reservado.set(f.sucursal, fila.id);
+    }
+    const tomados = new Set(reservado.values());
+    // Paso 2: por nombre, prefiriendo una sucursal no reservada. Paso 3: solo por código, si el
+    // nombre no cruza con nada (así las dos K309 del portal no se mezclan).
+    const resolver = (f) => {
+      if (reservado.has(f.sucursal)) return reservado.get(f.sucursal);
+      const cands = idsPorNombre.get(norm(f.sucursal)) || [];
+      return cands.find((id) => !tomados.has(id)) || cands[0] || (porCodigo.get(f.codigo) || {}).id;
+    };
     const sinCruce = new Set(); const usadas = new Map(); const acum = new Map();
     const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Tegucigalpa' });
     for (const f of out) {
-      // Primero por nombre (distingue las dos K309); el código solo si el nombre no cruza.
-      const id = porNombre.get(norm(f.sucursal)) || porCodigo.get(f.codigo);
+      const id = resolver(f);
       if (!id) { sinCruce.add(f.sucursal); continue; }
       if (!usadas.has(id)) usadas.set(id, new Set());
       usadas.get(id).add(f.sucursal);
