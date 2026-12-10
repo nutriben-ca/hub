@@ -147,7 +147,7 @@ function alertas(s,pais,saldo,ingreso){
   const L=[],n=dias(s.ini,s.fin,pais,D.modo);
   if(P(s.fin)<P(s.ini))L.push(['stop','La fecha final es anterior a la inicial.']);
   if(n<1)L.push(['stop','El rango no tiene días que contar.']);
-  if(TIPOS[s.tipo].d&&saldo&&!saldo.sin_ingreso&&n>saldo.libre)L.push(['stop',`Pide ${n} días y hay ${saldo.libre} libres.`]);
+  if(TIPOS[s.tipo].d&&saldo&&!saldo.sin_ingreso&&n>saldo.libre)L.push(['warn',`Pide ${n} días y hay ${saldo.libre} libres: quedará con saldo negativo (${saldo.libre-n}).`]);
   if(TIPOS[s.tipo].d&&saldo&&saldo.sin_ingreso)L.push(['stop','Falta la fecha de ingreso; Administración debe registrarla.']);
   if(s.tipo==='inc'&&!s.scan)L.push(['stop','Adjunta el escaneo o la foto de la incapacidad.']);
   if(saldo&&saldo.antiguedad<330&&s.tipo==='vac')L.push(['warn','Aún no cumple 11 meses: solo el proporcional por acuerdo con la empresa.']);
