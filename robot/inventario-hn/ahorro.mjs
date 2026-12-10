@@ -1,0 +1,126 @@
+// Robot de inventario Nutribén en Farmacias del Ahorro (Honduras), desde reportes.fahorro.biz/hn.
+// Entra con AHORRO_USUARIO / AHORRO_PASSWORD (secretos de GitHub), pide el reporte "Inventario"
+// con Laboratorio = Leches Nutriben, Mínimo de existencia 0, Estado Activos, formato largo
+// (una fila por sucursal y producto) y lo carga en cup_inventario vía el RPC cup_cargar_inventario
+// (el mismo que usa la carga manual de CSV en la consola).
+//
+// IMPORTANTE: escrito a partir de capturas de pantalla, no de una corrida real contra el portal.
+// La primera corrida debe ser con DRY_RUN=1 y revisar las capturas antes de programarlo.
+//
+// DRY_RUN=1 (por defecto): entra, arma el reporte, guarda capturas y un resumen en el log. No escribe nada.
+// DRY_RUN=0: además llama cup_cargar_inventario con las filas leídas.
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+
+const BASE = 'https://reportes.fahorro.biz/hn';
+const env = (k, req = true) => {
+  const v = (process.env[k] || '').trim();
+  if (!v && req) throw new Error(`Falta el secreto ${k}`);
+  return v;
+};
+const USUARIO = env('AHORRO_USUARIO');
+const PASSWORD = env('AHORRO_PASSWORD');
+const DRY_RUN = (process.env.DRY_RUN || '1') !== '0';
+const SB_URL = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+const SB_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+if (!DRY_RUN && (!SB_URL || !SB_KEY)) throw new Error('Faltan SUPABASE_URL o SUPABASE_SERVICE_KEY para la carga real');
+const CAP = 'capturas';
+fs.mkdirSync(CAP, { recursive: true });
+
+// Sucursales que no son punto de venta real (centro de distribución, visita médica, gastos,
+// tesorería, proyectos especiales) — vistas en el selector del portal el 10-dic-2026. Revisar
+// si aparecen más códigos así al correr en real.
+const EXCLUIR = new Set(['FA00', 'FA99', 'FA992', 'FA993', 'FA994', 'FA995', 'FA997']);
+
+// Nombre del portal -> id en cup_productos (mismo catálogo que usa el robot de Farma Value)
+const PRODUCTOS = [
+  [/1 hidrolizada/i, 1], [/2 hidrolizada/i, 2], [/sin lactosa/i, 5], [/arroz hidrolizado/i, 12],
+  [/bajo peso/i, 11], [/confort/i, 6], [/continuacion.*pro.*400/i, 9], [/continuacion.*pro.*800/i, 8],
+  [/crecimiento/i, 10], [/natal.*pro.*400/i, 3], [/natal.*pro.*800/i, 4], [/soja/i, 7],
+];
+const idProducto = (nombre) => (PRODUCTOS.find(([re]) => re.test(nombre)) || [])[1];
+
+const paso = (m) => console.log(`[ahorro] ${m}`);
+async function sb(path, { method = 'GET', body, prefer } = {}) {
+  const r = await fetch(`${SB_URL}/rest/v1/${path}`, {
+    method,
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!r.ok) throw new Error(`Supabase ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
+}
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ locale: 'es-HN', timezoneId: 'America/Tegucigalpa', viewport: { width: 1400, height: 1000 } });
+const page = await ctx.newPage();
+page.setDefaultTimeout(20000);
+const foto = (n) => page.screenshot({ path: `${CAP}/ahorro-${n}.png`, fullPage: true }).catch(() => {});
+
+try {
+  paso('login');
+  await page.goto(`${BASE}/index.php`, { waitUntil: 'domcontentloaded' });
+  // Campos vistos: ícono de usuario + input, ícono de candado + input, botón "Ingresar".
+  const campos = page.locator('input[type="text"], input:not([type])');
+  await campos.first().fill(USUARIO);
+  await page.locator('input[type="password"]').fill(PASSWORD);
+  await page.getByRole('button', { name: /Ingresar/i }).click();
+  await page.waitForLoadState('domcontentloaded');
+  await foto('01-tras-login');
+  if (/index\.php/i.test(page.url())) throw new Error('No se pudo iniciar sesión (sigue en index.php) — revisar usuario/clave o captcha');
+
+  paso('pidiendo reporte de inventario (Leches Nutriben, todas las sucursales, formato largo)');
+  // URL de reporte vista el 10-dic-2026 tras elegir Laboratorio=Leches Nutriben, Mínimo existencia=0,
+  // Distribución=Todos, Estado=Activos, formato "Una Columna por Sucursal": como en esta cuenta el
+  // único laboratorio visible es Leches Nutriben, labTodos=1 ya filtra solo a Nutribén.
+  await page.goto(`${BASE}/main.php?minExist=0&bodega=-1&opc=1&outputFmt=2&labTodos=1&prdTodos=1&g=1&f=reportes&r=61&sucTodos=1`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('table', { timeout: 20000 });
+  await foto('02-reporte');
+
+  const filas = await page.$$eval('table tr', (trs) => trs.map((tr) =>
+    [...tr.querySelectorAll('td')].map((td) => td.textContent.trim())
+  ).filter((c) => c.length >= 5));
+  paso(`${filas.length} filas leídas de la tabla`);
+
+  // Columnas vistas: Codigo | Nombre | Codigo de Barra | Sucursal | Existencia | Precio | Impuesto | PrecioMaximo
+  const out = [];
+  for (const c of filas) {
+    const [, nombre, , sucursal, existencia] = c;
+    if (!sucursal || !/^FA\d+$/i.test(sucursal) || EXCLUIR.has(sucursal.toUpperCase())) continue;
+    const pid = idProducto(nombre || '');
+    const cant = Number((existencia || '').replace(/[^\d.-]/g, ''));
+    if (!pid || isNaN(cant)) continue;
+    out.push({ codigo: sucursal.toUpperCase(), producto_id: pid, cantidad: Math.floor(cant), nombre });
+  }
+  paso(`${out.length} filas con producto y sucursal reconocidos (de ${filas.length} leídas)`);
+  fs.writeFileSync(`${CAP}/ahorro-filas.json`, JSON.stringify(out, null, 2));
+
+  if (out.length < 50) throw new Error(`Muy pocas filas reconocidas (${out.length}) — revisar selectores/capturas antes de confiar en esta corrida`);
+
+  if (DRY_RUN) {
+    paso('DRY_RUN=1: no se escribió nada en Supabase. Revisar capturas/ahorro-filas.json.');
+  } else {
+    // Mismo RPC que usa la carga manual de CSV en la consola: resuelve codigo+nombre de producto
+    // contra cup_sucursales/cup_productos y reporta qué filas no pudo reconocer.
+    const porProducto = {}; // id -> nombre para el RPC (pide "producto" como nombre, no id)
+    // Traemos el catálogo para mandar el nombre exacto que espera cup_cargar_inventario.
+    const prods = await sb('cup_productos?select=id,nombre');
+    for (const p of prods) porProducto[p.id] = p.nombre;
+    const p_filas = out.map((f) => ({ codigo: f.codigo, producto: porProducto[f.producto_id], cantidad: f.cantidad }));
+    const r = await sb('rpc/cup_cargar_inventario', {
+      method: 'POST',
+      body: { p_filas, p_fuente: 'Robot Ahorro' },
+    });
+    paso(`cargadas: ${r?.cargadas ?? '?'} · rechazadas: ${r?.rechazadas?.length ?? 0}`);
+    if (r?.rechazadas?.length) fs.writeFileSync(`${CAP}/ahorro-rechazadas.json`, JSON.stringify(r.rechazadas, null, 2));
+  }
+
+  paso('listo');
+} catch (e) {
+  console.error('[ahorro] ERROR:', e.message);
+  await foto('99-error');
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}
