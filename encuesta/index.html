@@ -744,12 +744,22 @@ async function acSearch(q) {
       if (!data.length) {
         drop.innerHTML='<div class="ac-item"><div class="ac-meta">Sin resultados — puedes escribir el nombre manualmente</div></div>';
       } else {
+        // Marcar los médicos que ya tienen encuesta (no clicables). Si la consulta falla, se muestran todos como antes.
+        let yaIds = new Set();
+        try {
+          const ids = data.map(m => m.id).join(',');
+          const re = await fetch(sbRestUrl(`encuestas_v2?medico_id=in.(${ids})&select=medico_id`), {headers: sbHeaders()});
+          const rows = await re.json();
+          if (Array.isArray(rows)) yaIds = new Set(rows.map(x => x.medico_id));
+        } catch(e) {}
         acResults = data;
-        drop.innerHTML = data.map((m,i)=>`
-          <div class="ac-item" data-idx="${i}" onclick="acPick(acResults[${i}])">
-            <div class="ac-name">${esc(m.nombre)}<span class="ac-badge">${esc(m.especialidad)}</span></div>
+        drop.innerHTML = data.map((m,i)=>{
+          const ya = yaIds.has(m.id);
+          return `
+          <div class="ac-item" data-idx="${i}" ${ya ? 'style="opacity:.5;cursor:not-allowed" title="Ya tiene encuesta"' : `onclick="acPick(acResults[${i}])"`}>
+            <div class="ac-name">${esc(m.nombre)}<span class="ac-badge">${esc(m.especialidad)}</span>${ya ? '<span class="ac-badge" style="background:#c62828;color:#fff">Ya tiene encuesta</span>' : ''}</div>
             <div class="ac-meta">${esc(m.ciudad)} · MR: ${esc(m.mr)}</div>
-          </div>`).join('');
+          </div>`;}).join('');
       }
       drop.style.display='block';
     } catch(e) { drop.style.display='none'; }
