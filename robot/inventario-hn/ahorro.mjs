@@ -36,7 +36,7 @@ const EXCLUIR = new Set(['FA00', 'FA99', 'FA992', 'FA993', 'FA994', 'FA995', 'FA
 
 // Nombre del portal -> id en cup_productos (mismo catálogo que usa el robot de Farma Value)
 const PRODUCTOS = [
-  [/1 hidrolizada/i, 1], [/2 hidrolizada/i, 2], [/sin lactosa/i, 5], [/arroz hidrolizado/i, 12],
+  [/arroz hidrolizado/i, 12], [/hidrolizada\D*1/i, 1], [/hidrolizada\D*2/i, 2], [/1 hidrolizada/i, 1], [/2 hidrolizada/i, 2], [/sin lactosa/i, 5],
   [/bajo peso/i, 11], [/confort.*800/i, 6], [/continuacion.*pro.*400/i, 9], [/continuacion.*pro.*800/i, 8],
   [/crecimiento/i, 10], [/natal.*pro.*400/i, 3], [/natal.*pro.*800/i, 4], [/soja/i, 7],
 ];
