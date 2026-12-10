@@ -37,7 +37,7 @@ const EXCLUIR = new Set(['FA00', 'FA99', 'FA992', 'FA993', 'FA994', 'FA995', 'FA
 // Nombre del portal -> id en cup_productos (mismo catálogo que usa el robot de Farma Value)
 const PRODUCTOS = [
   [/1 hidrolizada/i, 1], [/2 hidrolizada/i, 2], [/sin lactosa/i, 5], [/arroz hidrolizado/i, 12],
-  [/bajo peso/i, 11], [/confort/i, 6], [/continuacion.*pro.*400/i, 9], [/continuacion.*pro.*800/i, 8],
+  [/bajo peso/i, 11], [/confort.*800/i, 6], [/continuacion.*pro.*400/i, 9], [/continuacion.*pro.*800/i, 8],
   [/crecimiento/i, 10], [/natal.*pro.*400/i, 3], [/natal.*pro.*800/i, 4], [/soja/i, 7],
 ];
 const idProducto = (nombre) => (PRODUCTOS.find(([re]) => re.test(nombre)) || [])[1];
@@ -112,24 +112,39 @@ try {
 
   if (out.length < 50) throw new Error(`Muy pocas filas reconocidas (${out.length}) — revisar selectores/capturas antes de confiar en esta corrida`);
 
-  let cargadas = 0, rechazadas = 0;
+  let cargadas = 0, rechazadas = 0, lote = [];
+  if (SB_OK) {
+    const sucs = await sb('cup_sucursales?select=id,codigo&codigo=like.FA*&limit=2000');
+    const porCodigo = new Map(sucs.map((x) => [x.codigo.toUpperCase(), x.id]));
+    const sinCruce = new Set(); const usadas = new Set(); const acum = new Map();
+    const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Tegucigalpa' });
+    for (const f of out) {
+      // El portal a veces escribe FA1 y la cuponera FA01: se prueba también con dos dígitos.
+      const id = porCodigo.get(f.codigo) || porCodigo.get(f.codigo.replace(/^FA(\d)$/, 'FA0$1'));
+      if (!id) { sinCruce.add(f.codigo); continue; }
+      usadas.add(id);
+      const k = id + '|' + f.producto_id;
+      if (acum.has(k)) acum.get(k).cantidad += f.cantidad;
+      else acum.set(k, { sucursal_id: id, producto_id: f.producto_id, cantidad: f.cantidad, fuente: `Portal Ahorro · robot · lectura ${hoy}`, actualizado_at: new Date().toISOString() });
+    }
+    lote = [...acum.values()];
+    rechazadas = sinCruce.size;
+    paso(`sucursales cruzadas con la cuponera: ${usadas.size}; filas a cargar: ${lote.length}; unidades: ${lote.reduce((a, r) => a + r.cantidad, 0)}`);
+    paso(`códigos del portal SIN sucursal en la cuponera (${sinCruce.size}): ${[...sinCruce].join(' ') || 'ninguno'}`);
+    const porProd = {}; for (const r of lote) porProd[r.producto_id] = (porProd[r.producto_id] || 0) + r.cantidad;
+    paso(`unidades por producto (id): ${Object.entries(porProd).map(([k, v]) => k + '=' + v).join('  ')}`);
+    const noRec = new Set(filas.map((f) => f[1]).filter((n) => n && !idProducto(n)));
+    paso(`productos NO reconocidos: ${[...noRec].join(' / ') || 'ninguno'}`);
+    if (usadas.size < 50) throw new Error(`Solo cruzaron ${usadas.size} sucursales con la cuponera. No se escribe nada.`);
+  }
   if (DRY_RUN) {
-    paso('DRY_RUN=1: no se escribió nada en Supabase. Revisar capturas/ahorro-filas.json.');
+    paso('DRY_RUN=1: no se escribió nada en Supabase.');
   } else {
-    // Mismo RPC que usa la carga manual de CSV en la consola: resuelve codigo+nombre de producto
-    // contra cup_sucursales/cup_productos y reporta qué filas no pudo reconocer.
-    const porProducto = {}; // id -> nombre para el RPC (pide "producto" como nombre, no id)
-    // Traemos el catálogo para mandar el nombre exacto que espera cup_cargar_inventario.
-    const prods = await sb('cup_productos?select=id,nombre');
-    for (const p of prods) porProducto[p.id] = p.nombre;
-    const p_filas = out.map((f) => ({ codigo: f.codigo, producto: porProducto[f.producto_id], cantidad: f.cantidad }));
-    const r = await sb('rpc/cup_cargar_inventario', {
-      method: 'POST',
-      body: { p_filas, p_fuente: 'Robot Ahorro' },
-    });
-    cargadas = r?.cargadas ?? 0; rechazadas = r?.rechazadas?.length ?? 0;
-    paso(`cargadas: ${cargadas} · rechazadas: ${rechazadas}`);
-    if (r?.rechazadas?.length) fs.writeFileSync(`${CAP}/ahorro-rechazadas.json`, JSON.stringify(r.rechazadas, null, 2));
+    for (let i = 0; i < lote.length; i += 500) {
+      await sb('cup_inventario?on_conflict=sucursal_id,producto_id', { method: 'POST', body: lote.slice(i, i + 500), prefer: 'resolution=merge-duplicates,return=minimal' });
+    }
+    cargadas = lote.length;
+    paso(`carga real: ${cargadas} filas escritas en cup_inventario`);
   }
 
   await corrida({ estado: 'ok', fin_at: new Date().toISOString(), filas: cargadas, detalle: DRY_RUN ? `dry run · ${out.length} filas leídas` : `${cargadas} cargadas, ${rechazadas} rechazadas` });

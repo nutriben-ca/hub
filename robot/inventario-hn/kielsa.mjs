@@ -39,11 +39,13 @@ const EXCLUIR = new Set(['K099', 'K992', 'K993', 'K994', 'K995', 'K997']);
 // Descripción del portal -> id en cup_productos. Kielsa nombra "Pro-Ox" donde Farma Value/catálogo
 // interno dicen "Pro-Alfa" — por eso el regex de continuación/natal acepta ambas variantes.
 const PRODUCTOS = [
-  [/arroz hidrolizado/i, 12], [/hidrolizada\D*1/i, 1], [/hidrolizada\D*2/i, 2], [/1 hidrolizada/i, 1], [/2 hidrolizada/i, 2], [/sin lactosa/i, 5],
-  [/bajo peso/i, 11], [/confort/i, 6],
-  [/continuacion.*pro.?(alfa|ox).*1.*400/i, 9], [/continuacion.*pro.?(alfa|ox).*1.*800/i, 8],
-  [/continuacion.*pro.?(alfa|ox).*2.*400/i, 9], [/continuacion.*pro.?(alfa|ox).*2.*800/i, 8],
-  [/crecimiento/i, 10], [/natal.*pro.?(alfa|ox).*400/i, 3], [/natal.*pro.?(alfa|ox).*800/i, 4], [/so[jy]a/i, 7],
+  [/arroz hidrolizado/i, 12], [/hidrolizada\D*1/i, 1], [/hidrolizada\D*2/i, 2], [/sin lactosa/i, 5],
+  [/bajo peso/i, 11],
+  // Confort 400 y Confort 800 son productos distintos; el catálogo de la cuponera solo tiene el 800.
+  // Crecimiento 900 no existe (código viejo del portal, marcado con "#"); solo vale el 800.
+  [/confort.*800/i, 6], [/crecimiento.*800/i, 10],
+  [/continuacion.*pro.?(alfa|ox).*400/i, 9], [/continuacion.*pro.?(alfa|ox).*800/i, 8],
+  [/natal.*pro.?(alfa|ox).*400/i, 3], [/natal.*pro.?(alfa|ox).*800/i, 4], [/so[jy]a/i, 7],
 ];
 const idProducto = (nombre) => (PRODUCTOS.find(([re]) => re.test(nombre)) || [])[1];
 
@@ -240,20 +242,41 @@ try {
 
   if (out.length < 50) throw new Error(`Muy pocas filas reconocidas (${out.length}) — revisar selectores/capturas antes de confiar en esta corrida`);
 
-  let cargadas = 0, rechazadas = 0;
+  // Equivalencia de sucursales: el portal usa K###, la cuponera usa K### solo en algunas y KS###
+  // (identificadas por nombre) en el resto. Se cruza primero por código y luego por nombre normalizado.
+  let cargadas = 0, rechazadas = 0, lote = [];
+  if (SB_OK) {
+    const norm = (t) => (t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^K\d+\s+/, '').replace(/[^A-Z0-9 ]/g, ' ').replace(/\bKIELSA\b/g, '').split(/\s+/).filter(Boolean).join(' ');
+    const sucs = await sb('cup_sucursales?select=id,codigo,nombre,nombre_sp&cadena=eq.Farmacias%20Kielsa&limit=2000');
+    const porCodigo = new Map(sucs.map((x) => [x.codigo.toUpperCase(), x.id]));
+    const porNombre = new Map(); for (const x of sucs) { porNombre.set(norm(x.nombre), x.id); if (x.nombre_sp) porNombre.set(norm(x.nombre_sp), x.id); }
+    const sinCruce = new Map(); const usadas = new Set();
+    const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Tegucigalpa' });
+    for (const f of out) {
+      const id = porCodigo.get(f.codigo) || porNombre.get(norm(f.sucursal));
+      if (!id) { sinCruce.set(f.codigo, f.sucursal); continue; }
+      usadas.add(id);
+      lote.push({ sucursal_id: id, producto_id: f.producto_id, cantidad: f.cantidad, fuente: `Portal Kielsa · robot · lectura ${hoy}`, actualizado_at: new Date().toISOString() });
+    }
+    rechazadas = out.length - lote.length;
+    paso(`sucursales cruzadas con la cuponera: ${usadas.size} de ${new Set(out.map((f) => f.codigo)).size}; filas a cargar: ${lote.length}; unidades: ${lote.reduce((a, r) => a + r.cantidad, 0)}`);
+    paso(`sucursales del portal SIN equivalente en la cuponera (${sinCruce.size}): ${[...sinCruce.values()].join(' ; ')}`);
+    paso(`sucursales Kielsa de la cuponera que NO vinieron en el portal: ${sucs.filter((x) => !usadas.has(x.id)).map((x) => x.codigo + ' ' + x.nombre).join(' ; ') || 'ninguna'}`);
+    if (usadas.size < 200) throw new Error(`Solo cruzaron ${usadas.size} sucursales con la cuponera; se esperan más de 200. No se escribe nada.`);
+  }
   if (DRY_RUN) {
-    paso('DRY_RUN=1: no se escribió nada en Supabase. Revisar capturas/kielsa-filas.json y kielsa-reporte.csv.');
+    paso('DRY_RUN=1: no se escribió nada en Supabase.');
   } else {
-    const prods = await sb('cup_productos?select=id,nombre');
-    const porProducto = Object.fromEntries(prods.map((p) => [p.id, p.nombre]));
-    const p_filas = out.map((f) => ({ codigo: f.codigo, producto: porProducto[f.producto_id], cantidad: f.cantidad }));
-    const r = await sb('rpc/cup_cargar_inventario', { method: 'POST', body: { p_filas, p_fuente: 'Robot Kielsa' } });
-    cargadas = r?.cargadas ?? 0; rechazadas = r?.rechazadas?.length ?? 0;
-    paso(`cargadas: ${cargadas} · rechazadas: ${rechazadas}`);
-    if (r?.rechazadas?.length) fs.writeFileSync(`${CAP}/kielsa-rechazadas.json`, JSON.stringify(r.rechazadas, null, 2));
+    // Escritura directa con la llave de servicio (igual que el robot de Farma Value): el RPC
+    // cup_cargar_inventario exige un usuario con rol de gerente y rechazaría al robot.
+    for (let i = 0; i < lote.length; i += 500) {
+      await sb('cup_inventario?on_conflict=sucursal_id,producto_id', { method: 'POST', body: lote.slice(i, i + 500), prefer: 'resolution=merge-duplicates,return=minimal' });
+    }
+    cargadas = lote.length;
+    paso(`carga real: ${cargadas} filas escritas en cup_inventario`);
   }
 
-  await corrida({ estado: 'ok', fin_at: new Date().toISOString(), filas: cargadas, detalle: DRY_RUN ? `dry run · ${out.length} filas leídas` : `${cargadas} cargadas, ${rechazadas} rechazadas` });
+  await corrida({ estado: 'ok', fin_at: new Date().toISOString(), filas: cargadas, detalle: DRY_RUN ? `prueba · ${out.length} filas leídas` : `${cargadas} filas cargadas, ${rechazadas} sin sucursal equivalente` });
   paso('listo');
 } catch (e) {
   console.error('[kielsa] ERROR:', e.message);
