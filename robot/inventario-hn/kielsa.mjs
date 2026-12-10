@@ -128,32 +128,35 @@ try {
   await foto('03-filtros-todo');
 
   await page.getByRole('button', { name: /View Report/i }).click();
-  // El visor SSRS clásico renderiza el contenido del reporte dentro de un frame interno del
-  // propio ReportViewer (no necesariamente navegable / con URL propia) — por eso hay que buscar
-  // la tabla en cualquier frame de la página, no solo en la principal.
-  const reportFrame = await (async () => {
-    const limite = Date.now() + 45000;
-    while (Date.now() < limite) {
-      for (const f of [page.mainFrame(), ...page.frames()]) {
-        if (await f.locator('table').count().catch(() => 0)) return f;
-      }
-      await page.waitForTimeout(1000);
-    }
-    return null;
-  })();
-  if (!reportFrame) throw new Error('No apareció ninguna tabla tras "View Report" en 45s (ni en la página ni en sus frames)');
+  // El visor es ReportViewer 2010 (v10, ver ScriptResource "Version=10.0.30319.1"). Las tablas del
+  // marco del visor (spinner, layout) existen desde antes de que el reporte cargue, así que contar
+  // <table> no sirve. Usamos la API cliente oficial del control: $find('ReportViewer1') expone
+  // get_isLoading() y exportReport(formato). Esperamos a que termine de cargar Y a que aparezca la
+  // cabecera "Existencia" del reporte.
+  paso('esperando que el reporte termine de cargar');
+  await page.waitForFunction(() => {
+    const rv = window.$find && window.$find('ReportViewer1');
+    return !!rv && !rv.get_isLoading() && /Existencia/i.test(document.body.innerText || '');
+  }, null, { timeout: 180000, polling: 2000 });
   await page.waitForTimeout(1500);
   await foto('04-reporte');
 
   paso('exportando a CSV');
-  // Ícono de exportar (disco) junto a la barra de navegación del visor -> menú -> "CSV (delimitado por comas)".
-  // La barra de herramientas del ReportViewer suele vivir en el mismo frame que la tabla del reporte.
-  const exportBtn = reportFrame.locator('[title*="xport" i], img[title*="xport" i]').first();
-  await exportBtn.click();
-  const [download] = await Promise.all([
-    page.waitForEvent('download', { timeout: 20000 }),
-    reportFrame.getByText('CSV (delimitado por comas)', { exact: false }).click(),
-  ]);
+  let download;
+  try {
+    [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 120000 }),
+      page.evaluate(() => window.$find('ReportViewer1').exportReport('CSV')),
+    ]);
+  } catch (e) {
+    // Plan B: el menú de exportar de la barra (ícono de disco -> "CSV (delimitado por comas)").
+    paso(`exportReport('CSV') no funcionó (${e.message.split('\n')[0]}); intento por el menú`);
+    await page.locator('[title*="xport" i]:visible').first().click();
+    [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 120000 }),
+      page.getByText(/CSV/i).filter({ visible: true }).first().click(),
+    ]);
+  }
   const csvPath = `${CAP}/kielsa-reporte.csv`;
   await download.saveAs(csvPath);
 
@@ -210,8 +213,16 @@ try {
       const nTablas = await f.locator('table').count().catch(() => -1);
       console.error(`[kielsa] diag frame#${i} tablas=${nTablas}`);
     }
-    const html = await page.content().catch(() => '');
-    console.error('[kielsa] diag html (primeros 6000 car.):\n' + html.slice(0, 6000));
+    const rvEstado = await page.evaluate(() => {
+      const rv = window.$find && window.$find('ReportViewer1');
+      if (!rv) return 'sin ReportViewer1';
+      let carga = '?'; try { carga = rv.get_isLoading(); } catch {}
+      return `ReportViewer1 isLoading=${carga}`;
+    }).catch((e) => 'error: ' + e.message);
+    console.error('[kielsa] diag visor:', rvEstado);
+    console.error('[kielsa] diag titles:', (await page.$$eval('[title]', (els) => els.map((e) => e.getAttribute('title')).filter(Boolean)).catch(() => [])).slice(0, 40).join(' | '));
+    const texto = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ')).catch(() => '');
+    console.error('[kielsa] diag texto visible (primeros 2000 car.):', texto.slice(0, 2000));
   } catch {}
   process.exitCode = 1;
 } finally {
