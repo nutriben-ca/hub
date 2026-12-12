@@ -34,7 +34,8 @@ fs.mkdirSync(CAP, { recursive: true });
 
 // "K011 KIELSA COMAYAGUA METROPLAZA" -> "K011". Vistos también 99 (TGU Cerro Grande) y 992-997
 // (visita médica, gastos regionales, tesorería, proyectos especiales) que no son punto de venta.
-const EXCLUIR = new Set(['K099', 'K992', 'K993', 'K994', 'K995', 'K997']);
+// K590 y K591 son las farmacias de Oncológicos (TGU y SPS): no son punto de canje, se excluyen.
+const EXCLUIR = new Set(['K099', 'K992', 'K993', 'K994', 'K995', 'K997', 'K590', 'K591']);
 
 // Descripción del portal -> id en cup_productos. Kielsa nombra "Pro-Ox" donde Farma Value/catálogo
 // interno dicen "Pro-Alfa" — por eso el regex de continuación/natal acepta ambas variantes.

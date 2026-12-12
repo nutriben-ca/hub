@@ -35,7 +35,7 @@ jobs:
         env:
           AHORRO_USUARIO: ${{ secrets.AHORRO_USUARIO }}
           AHORRO_PASSWORD: ${{ secrets.AHORRO_PASSWORD }}
-          DRY_RUN: ${{ github.event.inputs.dry_run || '1' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
           CORRIDA_ID: ${{ github.event.inputs.corrida_id }}
           SUPABASE_URL: ${{ secrets.INVSV_SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.INVSV_SUPABASE_SERVICE_KEY }}
