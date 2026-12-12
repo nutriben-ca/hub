@@ -267,12 +267,17 @@ try {
       if (fila && [norm(fila.nombre), norm(fila.nombre_sp)].includes(norm(f.sucursal))) reservado.set(f.sucursal, fila.id);
     }
     const tomados = new Set(reservado.values());
+    const porNombreDePortal = new Set(out.map((f) => norm(f.sucursal)));
     // Paso 2: por nombre, prefiriendo una sucursal no reservada. Paso 3: solo por código, si el
     // nombre no cruza con nada (así las dos K309 del portal no se mezclan).
     const resolver = (f) => {
       if (reservado.has(f.sucursal)) return reservado.get(f.sucursal);
       const cands = idsPorNombre.get(norm(f.sucursal)) || [];
-      return cands.find((id) => !tomados.has(id)) || cands[0] || (porCodigo.get(f.codigo) || {}).id;
+      if (cands.length) return cands.find((id) => !tomados.has(id)) || cands[0];
+      // El portal repite códigos entre tiendas distintas (K062, K092, K149, K257, K309), así que
+      // el código solo sirve si esa sucursal de la cuponera no la reclamó ya otra por nombre.
+      const fila = porCodigo.get(f.codigo);
+      return fila && !tomados.has(fila.id) && !porNombreDePortal.has(norm(fila.nombre_sp || fila.nombre)) ? fila.id : undefined;
     };
     const sinCruce = new Set(); const usadas = new Map(); const acum = new Map();
     const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Tegucigalpa' });
