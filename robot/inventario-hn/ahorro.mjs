@@ -32,7 +32,7 @@ fs.mkdirSync(CAP, { recursive: true });
 // Sucursales que no son punto de venta real (centro de distribución, visita médica, gastos,
 // tesorería, proyectos especiales) — vistas en el selector del portal el 10-dic-2026. Revisar
 // si aparecen más códigos así al correr en real.
-const EXCLUIR = new Set(['FA00', 'FA99', 'FA992', 'FA993', 'FA994', 'FA995', 'FA997']);
+const EXCLUIR = new Set(['FA00', 'FA992', 'FA993', 'FA994', 'FA995', 'FA997']);
 
 // Nombre del portal -> id en cup_productos (mismo catálogo que usa el robot de Farma Value)
 const PRODUCTOS = [
