@@ -709,20 +709,12 @@ async function inventario() {
       <div><label style="margin-top:0">Cadena</label><select id="qK"></select></div></div>
       <p class="small muted" id="qR" style="margin:10px 0 4px"></p>
       <div class="tscroll" style="max-height:420px;overflow:auto"><table id="qT"></table></div>
-      ${YO.admin ? '<p class="small muted">Para pruebas puedes escribir la cantidad de una sucursal y tocar Guardar. La madre lo ve de inmediato en "Dónde comprar".</p>' : ''}</div>
-    <div class="grid2">
-      <div class="card"><h2>Inventario cargado</h2>
+      <p class="small muted">Este inventario lo alimentan los robots de cada cadena; no hay carga manual.</p></div>
+    <div class="card"><h2>Inventario cargado</h2>
         <p class="small">${inv.length ? `${inv.length} registros · última carga ${C.fechaHora(ult)} · <b>${ceros.length}</b> en cero` : 'Aún no hay inventario cargado. Las madres ven la lista de farmacias sin semáforo.'}</p>
         <div class="tscroll" style="max-height:320px;overflow:auto"><table><tr><th>Sucursal</th><th>Producto</th><th>Cant.</th></tr>
         ${ceros.slice(0, 200).map(i => `<tr><td>${C.esc(sN[i.sucursal_id].codigo)} · ${C.esc(sN[i.sucursal_id].nombre)}</td><td>${C.esc(pN[i.producto_id] || '')}</td><td><span class="chip bad">0</span></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Sin sucursales en cero.</td></tr>'}
-        </table></div></div>
-      ${YO.admin ? `<div class="card"><h2>Cargar inventario</h2>
-        <p class="small muted">Archivo CSV con tres columnas: <b>codigo</b> (de la sucursal, p. ej. FA02), <b>producto</b> (nombre exacto) y <b>cantidad</b>. Cada carga reemplaza la cantidad anterior de esas filas. Los datos de más de 3 días dejan de mostrarse a las madres.</p>
-        <button class="btn sm ghost" id="iPl">Descargar plantilla</button>
-        <label>Fuente (para tu control)</label><input id="iFu" placeholder="Reporte Kielsa 16-nov">
-        <label>Archivo CSV</label><input id="iAr" type="file" accept=".csv,text/csv">
-        <div id="iE"></div><button class="btn" id="iGo" style="margin-top:12px">Cargar</button></div>` : ''}
-    </div>`;
+        </table></div></div>`;
   cont.querySelectorAll('[data-at]').forEach(b => b.onclick = async () => {
     const nota = prompt('¿Qué se hizo? (opcional)') ?? '';
     try { await rpc('cup_atender_desabasto', { p_id: b.dataset.at, p_nota: nota }); inventario(); } catch (e) { alert(C.msg(e)); }
@@ -745,22 +737,10 @@ async function inventario() {
     const con = v.filter(x => x.i), tot = con.reduce((t, x) => t + x.i.cantidad, 0);
     $('#qR').textContent = `${v.length} sucursales · ${con.length} con dato · ${con.filter(x => x.i.cantidad === 0).length} en cero · ${tot} unidades en total`;
     const viejo = d => new Date(d) < Date.now() - 3 * 864e5;
-    $('#qT').innerHTML = '<tr><th>Código</th><th>Sucursal</th><th>Ciudad</th><th>Cantidad</th><th>Actualizado</th><th>Fuente</th>' + (YO.admin ? '<th></th>' : '') + '</tr>' +
+    $('#qT').innerHTML = '<tr><th>Código</th><th>Sucursal</th><th>Ciudad</th><th>Cantidad</th><th>Actualizado</th><th>Fuente</th></tr>' +
       v.slice(0, 300).map(({ s, i }) => `<tr><td><b>${C.esc(s.codigo)}</b></td><td>${C.esc(s.cadena)} · ${C.esc(s.nombre)}</td><td>${C.esc(s.ciudad || '')}</td>
         <td>${!i ? '<span class="chip gray">sin dato</span>' : `<span class="chip ${i.cantidad === 0 ? 'bad' : i.cantidad <= 2 ? 'warn' : 'ok'}">${i.cantidad}</span>`}</td>
-        <td class="small">${i ? C.fechaHora(i.actualizado_at) + (viejo(i.actualizado_at) ? ' <span class="chip warn">vencido</span>' : '') : ''}</td><td class="small muted">${C.esc(i && i.fuente || '')}</td>
-        ${YO.admin ? `<td style="white-space:nowrap"><input type="number" min="0" style="width:74px;padding:5px 6px" data-q="${s.id}" value="${i ? i.cantidad : ''}" aria-label="Cantidad ${C.esc(s.codigo)}"> <button class="btn sm ghost" data-g="${s.id}">Guardar</button></td>` : ''}</tr>`).join('');
-    $('#qT').querySelectorAll('[data-g]').forEach(b => b.onclick = async () => {
-      const s = sucs.find(x => x.id === b.dataset.g), val = $('#qT').querySelector(`[data-q="${s.id}"]`).value;
-      if (val === '' || +val < 0) return;
-      b.disabled = true;
-      try {
-        const r = await rpc('cup_cargar_inventario', { p_filas: [{ codigo: s.codigo, producto: pN[pid], cantidad: +val }], p_fuente: 'Manual · ' + YO.nombre });
-        if (!r.cargadas) throw new Error('No se pudo guardar');
-        iK[s.id + '|' + pid] = { sucursal_id: s.id, producto_id: pid, cantidad: Math.floor(+val), actualizado_at: new Date().toISOString(), fuente: 'Manual · ' + YO.nombre };
-        consulta();
-      } catch (e) { alert(C.msg(e)); b.disabled = false; }
-    });
+        <td class="small">${i ? C.fechaHora(i.actualizado_at) + (viejo(i.actualizado_at) ? ' <span class="chip warn">vencido</span>' : '') : ''}</td><td class="small muted">${C.esc(i && i.fuente || '')}</td></tr>`).join('');
   };
   // Ciudad y cadena solo muestran opciones del país elegido
   const llenaFiltros = () => {
@@ -774,25 +754,6 @@ async function inventario() {
   };
   $('#qPa').onchange = () => { llenaFiltros(); consulta(); };
   $('#qP').onchange = consulta; $('#qC').onchange = consulta; $('#qK').onchange = consulta; llenaFiltros(); consulta();
-  if (!YO.admin) return;
-  $('#iPl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿codigo,producto,cantidad\n'], { type: 'text/csv' })); a.download = 'plantilla_inventario.csv'; a.click(); };
-  $('#iGo').onclick = async () => {
-    const f = $('#iAr').files[0]; if (!f) return $('#iE').innerHTML = '<div class="alert warn">Elige un archivo.</div>';
-    const txt = (await f.text()).replace(/^\ufeff/, '');
-    const lin = txt.split(/\r?\n/).filter(l => l.trim());
-    const sep = (lin[0].match(/;/g) || []).length > (lin[0].match(/,/g) || []).length ? ';' : ',';
-    const parte = l => { const o = []; let c = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === sep && !q) { o.push(c); c = ''; } else c += ch; } o.push(c); return o.map(x => x.trim()); };
-    const cab = parte(lin[0]).map(x => x.toLowerCase());
-    const ic = cab.indexOf('codigo'), ip = cab.indexOf('producto'), iq = cab.indexOf('cantidad');
-    if (ic < 0 || ip < 0 || iq < 0) return $('#iE').innerHTML = '<div class="alert bad">El archivo debe tener las columnas codigo, producto y cantidad.</div>';
-    const filas = lin.slice(1).map(parte).map(c => ({ codigo: c[ic], producto: c[ip], cantidad: Number(c[iq]) })).filter(r => r.codigo && r.producto && !isNaN(r.cantidad));
-    $('#iGo').disabled = true;
-    try {
-      const r = await rpc('cup_cargar_inventario', { p_filas: filas, p_fuente: $('#iFu').value || f.name });
-      $('#iE').innerHTML = `<div class="alert ${r.rechazadas.length ? 'warn' : 'ok'}">${r.cargadas} filas cargadas.${r.rechazadas.length ? ' No reconocí (sucursal o producto): ' + r.rechazadas.map(x => C.esc(x.codigo + ' / ' + x.producto)).join('; ') : ''}</div>`;
-      $('#iGo').disabled = false;
-    } catch (e) { $('#iE').innerHTML = err(e); $('#iGo').disabled = false; }
-  };
 }
 
 
