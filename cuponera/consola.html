@@ -663,7 +663,7 @@ async function inventario() {
     des = await rpc('cup_desabastos');
     const todoInv = async () => { let out = [], d = 0; for (;;) { const q = await sb.from('cup_inventario').select('sucursal_id,producto_id,cantidad,actualizado_at,fuente').order('sucursal_id').order('producto_id').range(d, d + 999); if (q.error) return q; out = out.concat(q.data || []); if (!q.data || q.data.length < 1000) return { data: out }; d += 1000; } };
     const r = await Promise.all([todoInv(),
-      sb.from('cup_sucursales').select('id,cadena,nombre,ciudad,pais,codigo').eq('activa', true), sb.from('cup_productos').select('id,nombre').order('nombre'),
+      sb.from('cup_sucursales').select('id,cadena,nombre,direccion,ciudad,pais,codigo').eq('activa', true), sb.from('cup_productos').select('id,nombre').order('nombre'),
       sb.from('cup_corridas').select('id,cadena,estado,solicitado_at,fin_at,filas,detalle').order('id', { ascending: false }).limit(30)]);
     inv = r[0].data || []; sucs = r[1].data || []; prods = r[2].data || []; corridas = r[3].data || [];
   } catch (e) { cont.innerHTML = err(e); return; }
@@ -737,10 +737,13 @@ async function inventario() {
     const con = v.filter(x => x.i), tot = con.reduce((t, x) => t + x.i.cantidad, 0);
     $('#qR').textContent = `${v.length} sucursales · ${con.length} con dato · ${con.filter(x => x.i.cantidad === 0).length} en cero · ${tot} unidades en total`;
     const viejo = d => new Date(d) < Date.now() - 3 * 864e5;
-    $('#qT').innerHTML = '<tr><th>Código</th><th>Sucursal</th><th>Ciudad</th><th>Cantidad</th><th>Actualizado</th><th>Fuente</th></tr>' +
+    // Búsqueda para Google Maps / Waze: dirección (si la hay), cadena y sucursal, ciudad y país.
+    const ruta = s => encodeURIComponent([s.direccion, (s.nombre.toLowerCase().includes(s.cadena.toLowerCase().replace(/^farmacias? /, '')) ? '' : s.cadena + ' ') + s.nombre, s.ciudad, s.pais].filter(Boolean).join(', '));
+    $('#qT').innerHTML = '<tr><th>Código</th><th>Sucursal</th><th>Ciudad</th><th>Cantidad</th><th>Actualizado</th><th>Fuente</th><th>Cómo llegar</th></tr>' +
       v.slice(0, 300).map(({ s, i }) => `<tr><td><b>${C.esc(s.codigo)}</b></td><td>${C.esc(s.cadena)} · ${C.esc(s.nombre)}</td><td>${C.esc(s.ciudad || '')}</td>
         <td>${!i ? '<span class="chip gray">sin dato</span>' : `<span class="chip ${i.cantidad === 0 ? 'bad' : i.cantidad <= 2 ? 'warn' : 'ok'}">${i.cantidad}</span>`}</td>
-        <td class="small">${i ? C.fechaHora(i.actualizado_at) + (viejo(i.actualizado_at) ? ' <span class="chip warn">vencido</span>' : '') : ''}</td><td class="small muted">${C.esc(i && i.fuente || '')}</td></tr>`).join('');
+        <td class="small">${i ? C.fechaHora(i.actualizado_at) + (viejo(i.actualizado_at) ? ' <span class="chip warn">vencido</span>' : '') : ''}</td><td class="small muted">${C.esc(i && i.fuente || '')}</td>
+        <td class="small" style="white-space:nowrap"><a href="https://www.google.com/maps/search/?api=1&query=${ruta(s)}" target="_blank" rel="noopener">Maps</a> · <a href="https://waze.com/ul?q=${ruta(s)}&navigate=yes" target="_blank" rel="noopener">Waze</a></td></tr>`).join('');
   };
   // Ciudad y cadena solo muestran opciones del país elegido
   const llenaFiltros = () => {
