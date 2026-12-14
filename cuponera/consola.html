@@ -775,7 +775,7 @@ async function inventario() {
   $('#qPa').onchange = () => { llenaFiltros(); consulta(); };
   $('#qP').onchange = consulta; $('#qC').onchange = consulta; $('#qK').onchange = consulta; llenaFiltros(); consulta();
   if (!YO.admin) return;
-  $('#iPl').onclick = () => csv('plantilla_inventario.csv', sucs.slice(0, 3).flatMap(s => prods.slice(0, 2).map(p => ({ codigo: s.codigo, producto: p.nombre, cantidad: 0 }))));
+  $('#iPl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿codigo,producto,cantidad\n'], { type: 'text/csv' })); a.download = 'plantilla_inventario.csv'; a.click(); };
   $('#iGo').onclick = async () => {
     const f = $('#iAr').files[0]; if (!f) return $('#iE').innerHTML = '<div class="alert warn">Elige un archivo.</div>';
     const txt = (await f.text()).replace(/^\ufeff/, '');
