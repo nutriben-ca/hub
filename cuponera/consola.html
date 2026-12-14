@@ -681,13 +681,22 @@ async function inventario() {
   if (enCurso) actMsg = `Actualizando desde las ${new Date(enCurso.solicitado_at).toLocaleTimeString('es-HN', { hour: 'numeric', minute: '2-digit' })}. Tarda unos minutos; se refresca sola.`;
   else if (faltanMin > 0) actMsg = `Ya se actualizó hace poco. Podrás pedir otra en ${faltanMin} min.`;
   // Estado por cadena: la última lectura buena de cada una y, si la corrida más reciente falló, el aviso.
-  const porCadena = [['ahorro', 'Farmacias del Ahorro'], ['kielsa', 'Kielsa']].map(([cad, nombre]) => {
-    const suyas = corridas.filter(c => c.cadena === cad && (c.estado === 'ok' || c.estado === 'error'));
-    const ok = suyas.find(c => c.estado === 'ok' && !/^(prueba|dry run)/i.test(c.detalle || ''));
+  // Se calcula del inventario mismo (todas las cadenas), no solo de las corridas de los robots.
+  const robot = { 'Farmacias del Ahorro': 'ahorro', 'Farmacias Kielsa': 'kielsa' }, invCad = {};
+  inv.forEach(i => {
+    const s = sN[i.sucursal_id]; if (!s) return;
+    const c = invCad[s.cadena] = invCad[s.cadena] || { n: 0, ult: '', viejas: 0, f: new Set() };
+    c.n++; if (i.actualizado_at > c.ult) c.ult = i.actualizado_at;
+    if (new Date(i.actualizado_at) < Date.now() - 3 * 864e5) c.viejas++;
+    c.f.add((i.fuente || 'sin fuente').split(' · ')[0]);
+  });
+  const porCadena = Object.keys(invCad).sort().map(cad => {
+    const c = invCad[cad], suyas = corridas.filter(x => x.cadena === robot[cad] && (x.estado === 'ok' || x.estado === 'error'));
     const fallo = suyas[0] && suyas[0].estado === 'error';
-    let txt = ok ? `${C.fechaHora(ok.fin_at)} · ${Number(ok.filas || 0).toLocaleString('es-HN')} filas cargadas` : 'sin lecturas todavía';
-    if (fallo) txt += ` · el último intento (${C.fechaHora(suyas[0].fin_at)}) falló; se muestran los datos anteriores`;
-    return `<tr><td><b>${nombre}</b></td><td class="small" ${fallo ? 'style="color:var(--orange)"' : ''}>${C.esc(txt)}</td></tr>`;
+    let txt = `${C.fechaHora(c.ult)} · ${c.n.toLocaleString('es-HN')} filas · fuente: ${[...c.f].join(' y ')}`;
+    if (c.viejas) txt += ` · ${c.viejas} filas con más de 3 días (no se muestran a las madres)`;
+    if (fallo) txt += ` · el último intento del robot (${C.fechaHora(suyas[0].fin_at)}) falló; se muestran los datos anteriores`;
+    return `<tr><td><b>${C.esc(cad)}</b></td><td class="small" ${fallo || c.viejas ? 'style="color:var(--orange)"' : ''}>${C.esc(txt)}</td></tr>`;
   }).join('');
   cont.innerHTML = `
     ${YO.admin ? `<div class="card"><h2>Actualizar inventario de Ahorro y Kielsa</h2>
@@ -739,10 +748,9 @@ async function inventario() {
     const viejo = d => new Date(d) < Date.now() - 3 * 864e5;
     // Búsqueda para Google Maps / Waze: dirección (si la hay), cadena y sucursal, ciudad y país.
     const ruta = s => encodeURIComponent([s.direccion, (s.nombre.toLowerCase().includes(s.cadena.toLowerCase().replace(/^farmacias? /, '')) ? '' : s.cadena + ' ') + s.nombre, s.ciudad, s.pais].filter(Boolean).join(', '));
-    $('#qT').innerHTML = '<tr><th>Código</th><th>Sucursal</th><th>Ciudad</th><th>Cantidad</th><th>Actualizado</th><th>Fuente</th><th>Cómo llegar</th></tr>' +
+    $('#qT').innerHTML = '<tr><th>Código</th><th>Sucursal</th><th>Ciudad</th><th>Cantidad</th><th>Cómo llegar</th></tr>' +
       v.slice(0, 300).map(({ s, i }) => `<tr><td><b>${C.esc(s.codigo)}</b></td><td>${C.esc(s.cadena)} · ${C.esc(s.nombre)}</td><td>${C.esc(s.ciudad || '')}</td>
-        <td>${!i ? '<span class="chip gray">sin dato</span>' : `<span class="chip ${i.cantidad === 0 ? 'bad' : i.cantidad <= 2 ? 'warn' : 'ok'}">${i.cantidad}</span>`}</td>
-        <td class="small">${i ? C.fechaHora(i.actualizado_at) + (viejo(i.actualizado_at) ? ' <span class="chip warn">vencido</span>' : '') : ''}</td><td class="small muted">${C.esc(i && i.fuente || '')}</td>
+        <td>${!i ? '<span class="chip gray">sin dato</span>' : `<span class="chip ${i.cantidad === 0 ? 'bad' : i.cantidad <= 2 ? 'warn' : 'ok'}">${i.cantidad}</span>` + (viejo(i.actualizado_at) ? ` <span class="chip warn">dato del ${C.fecha(i.actualizado_at)}</span>` : '')}</td>
         <td class="small" style="white-space:nowrap"><a href="https://www.google.com/maps/search/?api=1&query=${ruta(s)}" target="_blank" rel="noopener">Maps</a> · <a href="https://waze.com/ul?q=${ruta(s)}&navigate=yes" target="_blank" rel="noopener">Waze</a></td></tr>`).join('');
   };
   // Ciudad y cadena solo muestran opciones del país elegido
