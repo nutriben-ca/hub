@@ -29,6 +29,15 @@
   .tfis .der{width:3.6cm;background:#fff;color:#0033A1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;font-size:6pt;text-align:center}
   .tfis .der .q{width:2.6cm;height:2.6cm;margin:3px 0}
   .tfis .der .q img,.tfis .der .q canvas{width:2.6cm!important;height:2.6cm!important}
+  @media screen and (max-width:430px){
+    .tfis{width:92vw;height:calc(92vw*5/9)}
+    .tfis .izq{padding:0 4vw}
+    .tfis .izq b{font-size:5.4vw}
+    .tfis .izq small{font-size:2.3vw}
+    .tfis .der{width:36%;padding:2vw;font-size:2vw}
+    .tfis .der .q{width:30vw;height:30vw}
+    .tfis .der .q img,.tfis .der .q canvas{width:30vw!important;height:30vw!important}
+  }
   @media print{
     header,.ntabs,.noprint{display:none!important}
     .card{border:0;padding:0}
