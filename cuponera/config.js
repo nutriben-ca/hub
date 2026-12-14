@@ -87,3 +87,33 @@ document.addEventListener('click', e => {
   const i = document.getElementById(b.dataset.ver); const ver = i.type === 'password';
   i.type = ver ? 'text' : 'password'; b.textContent = ver ? 'Ocultar' : 'Ver'; b.setAttribute('aria-pressed', ver); i.focus();
 });
+// Tablas en celular: cada fila se vuelve una tarjeta con la etiqueta de su columna (ver estilos.css,
+// table.tcards). Aquí solo se copian los títulos de columna a cada celda; el diseño lo hace el CSS.
+(function () {
+  const marcar = () => {
+    document.querySelectorAll('table').forEach(t => {
+      const filas = [...t.rows]; if (!filas.length) return;
+      const cab = filas.find(r => r.cells.length && [...r.cells].every(c => c.tagName === 'TH'));
+      // Tablas ficha (th + td en cada fila, p. ej. Código / PIN) se quedan como están.
+      if (!cab && filas.some(r => [...r.cells].some(c => c.tagName === 'TH'))) return;
+      t.classList.add('tcards');
+      const tit = cab ? [...cab.cells].map(c => c.textContent.trim()) : [];
+      if (cab) {
+        cab.classList.add('thead');
+        [...cab.cells].forEach(c => { if (c.querySelector('input')) { cab.classList.add('ctl'); c.dataset.label = 'Seleccionar todos'; } });
+      }
+      filas.forEach(r => {
+        if (r === cab) return;
+        [...r.cells].forEach((c, i) => {
+          const l = c.colSpan > 1 ? '' : (tit[i] || '');
+          if (l) { if (c.dataset.label !== l) c.dataset.label = l; } else if (c.dataset.label) delete c.dataset.label;
+          c.classList.toggle('vacia', !c.children.length && !c.textContent.trim());
+        });
+      });
+    });
+  };
+  let pend = false;
+  const pedir = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; marcar(); }); };
+  new MutationObserver(pedir).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', pedir);
+})();
