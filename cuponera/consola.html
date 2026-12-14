@@ -664,7 +664,7 @@ async function inventario() {
     const todoInv = async () => { let out = [], d = 0; for (;;) { const q = await sb.from('cup_inventario').select('sucursal_id,producto_id,cantidad,actualizado_at,fuente').order('sucursal_id').order('producto_id').range(d, d + 999); if (q.error) return q; out = out.concat(q.data || []); if (!q.data || q.data.length < 1000) return { data: out }; d += 1000; } };
     const r = await Promise.all([todoInv(),
       sb.from('cup_sucursales').select('id,cadena,nombre,ciudad,pais,codigo').eq('activa', true), sb.from('cup_productos').select('id,nombre').order('nombre'),
-      sb.from('cup_corridas').select('id,cadena,estado,solicitado_at,fin_at,filas,detalle').order('id', { ascending: false }).limit(10)]);
+      sb.from('cup_corridas').select('id,cadena,estado,solicitado_at,fin_at,filas,detalle').order('id', { ascending: false }).limit(30)]);
     inv = r[0].data || []; sucs = r[1].data || []; prods = r[2].data || []; corridas = r[3].data || [];
   } catch (e) { cont.innerHTML = err(e); return; }
   const sN = Object.fromEntries(sucs.map(s => [s.id, s])), pN = Object.fromEntries(prods.map(p => [p.id, p.nombre]));
@@ -680,14 +680,22 @@ async function inventario() {
   let actMsg = '';
   if (enCurso) actMsg = `Actualizando desde las ${new Date(enCurso.solicitado_at).toLocaleTimeString('es-HN', { hour: 'numeric', minute: '2-digit' })}. Tarda unos minutos; se refresca sola.`;
   else if (faltanMin > 0) actMsg = `Ya se actualizó hace poco. Podrás pedir otra en ${faltanMin} min.`;
-  else if (okReciente) actMsg = `Última actualización: ${C.fechaHora(okReciente.fin_at)}${okReciente.detalle ? ' · ' + C.esc(okReciente.detalle) : ''}`;
-  const ultError = corridas.find(c => c.estado === 'error');
-  if (!enCurso && faltanMin === 0 && ultError && (!okReciente || ultError.id > okReciente.id)) actMsg = `La última actualización falló (${C.esc(ultError.detalle || 'sin detalle')}). Se muestran los datos anteriores.`;
+  // Estado por cadena: la última lectura buena de cada una y, si la corrida más reciente falló, el aviso.
+  const porCadena = [['ahorro', 'Farmacias del Ahorro'], ['kielsa', 'Kielsa']].map(([cad, nombre]) => {
+    const suyas = corridas.filter(c => c.cadena === cad && (c.estado === 'ok' || c.estado === 'error'));
+    const ok = suyas.find(c => c.estado === 'ok' && !/^(prueba|dry run)/i.test(c.detalle || ''));
+    const fallo = suyas[0] && suyas[0].estado === 'error';
+    let txt = ok ? `${C.fechaHora(ok.fin_at)} · ${Number(ok.filas || 0).toLocaleString('es-HN')} filas cargadas` : 'sin lecturas todavía';
+    if (fallo) txt += ` · el último intento (${C.fechaHora(suyas[0].fin_at)}) falló; se muestran los datos anteriores`;
+    return `<tr><td><b>${nombre}</b></td><td class="small" ${fallo ? 'style="color:var(--orange)"' : ''}>${C.esc(txt)}</td></tr>`;
+  }).join('');
   cont.innerHTML = `
     ${YO.admin ? `<div class="card"><h2>Actualizar inventario de Ahorro y Kielsa</h2>
       <p class="small muted">Pide a los robots que vuelvan a leer el inventario de Farmacias del Ahorro y de Kielsa ahora mismo, en vez de esperar a la corrida diaria. Máximo una vez por hora.</p>
       <button class="btn sm" id="actBtn" ${actDeshabilitado ? 'disabled' : ''}>Actualizar ahora</button>
-      <p class="small muted" id="actMsg" style="margin-top:8px">${C.esc(actMsg)}</p></div>` : ''}
+      <p class="small muted" id="actMsg" style="margin-top:8px">${C.esc(actMsg)}</p>
+      <p class="small muted" style="margin:10px 0 4px">Última actualización por cadena</p>
+      <table>${porCadena}</table></div>` : ''}
     <div class="card" ${pend.length ? 'style="border-color:var(--orange)"' : ''}><h2>Madres que no encontraron el producto (${pend.length} pendientes)</h2>
       <div class="tscroll"><table><tr><th>Fecha</th><th>Farmacia</th><th>Ciudad</th><th>Producto</th><th>Estado</th><th></th></tr>
       ${des.map(d => `<tr><td>${C.fechaHora(d.fecha)}</td><td>${C.esc(d.cadena)} · ${C.esc(d.sucursal)}</td><td>${C.esc(d.ciudad || '')}</td><td>${C.esc(d.producto || '—')}</td>
