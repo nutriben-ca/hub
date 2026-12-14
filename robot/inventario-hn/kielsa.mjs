@@ -228,8 +228,9 @@ try {
     // portal trae dos sucursales distintas con el código K309.
     const sucTxt = (c[iSuc] || '').split(/\s+/).filter(Boolean).join(' ');
     const previa = out.find((f) => f.sucursal === sucTxt && f.producto_id === pid);
-    if (previa) previa.cantidad += Math.floor(cant);
-    else out.push({ codigo: suc, sucursal: sucTxt, producto_id: pid, cantidad: Math.floor(cant), nombre });
+    const cantLimpia = Math.max(0, Math.floor(cant));
+    if (previa) previa.cantidad += cantLimpia;
+    else out.push({ codigo: suc, sucursal: sucTxt, producto_id: pid, cantidad: cantLimpia, nombre });
   }
   paso(`${out.length} filas con producto y sucursal reconocidos (de ${lineas.length - 1} leídas del CSV)`);
   {
