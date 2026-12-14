@@ -20,7 +20,11 @@ h3{font-size:1rem}
 .brand{font-weight:700;font-size:1.6rem;color:var(--navy);letter-spacing:-.5px}
 .brand sup{font-size:.55em}
 .top{background:linear-gradient(135deg,#fff 0%,var(--sky3) 100%);border-bottom:1px solid var(--line)}
-.top .wrap,.top .wrap-wide{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top .wrap,.top .wrap-wide{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media (max-width:480px){
+  .brand{font-size:1.25rem}
+  .top .wrap,.top .wrap-wide{row-gap:6px}
+}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:0 0 14px}
 label{display:block;font-size:.85rem;font-weight:600;color:var(--muted);margin:12px 0 4px}
 input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
