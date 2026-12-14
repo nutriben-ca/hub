@@ -54,6 +54,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--sky);box
 .ntabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px;border-bottom:1px solid var(--line)}
 .ntabs button{border:0;background:none;font:inherit;font-weight:600;color:var(--muted);padding:10px 12px;border-bottom:3px solid transparent;cursor:pointer}
 .ntabs button.on{color:var(--navy);border-bottom-color:var(--sky)}
+@media (max-width:600px){
+  .ntabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;border-bottom:0;gap:8px;padding-bottom:4px;scrollbar-width:none}
+  .ntabs::-webkit-scrollbar{display:none}
+  .ntabs button{flex:0 0 auto;border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;font-size:.88rem;white-space:nowrap}
+  .ntabs button.on{background:var(--sky3);border-color:var(--navy)}
+}
 .cupon{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:start}
 .cupon .ico{width:72px;height:72px;border-radius:12px;background:linear-gradient(160deg,var(--sky2),var(--sky3));display:flex;align-items:center;justify-content:center;color:var(--navy);font-weight:800;font-size:1.05rem;text-align:center;line-height:1.05;padding:4px}
 .cupon .ico img{max-width:100%;max-height:100%}
