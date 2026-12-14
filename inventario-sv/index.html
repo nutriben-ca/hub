@@ -156,7 +156,7 @@ function render(){
   const sum=$('sum'); sum.className='big'+(yes.length?'':' none');
   sum.innerHTML='<b>'+yes.length+'</b> de '+list.length+' sucursales con producto en '+where;
   const ts=list.map(r=>+new Date(r.t)); const last=ts.length?Math.max(...ts):null;
-  $('stamp').textContent=last?(chain==='fv'?'Lectura del inventario: '+fmt(last)+'. Tomado del portal de Farma Value.':'Dato del '+fmt(last)+'. La web de la farmacia marca si hay o no hay; no indica cuántas latas.'):'';
+  $('stamp').textContent=last?(chain==='fv'?fuenteFv(list):'Dato del '+fmt(last)+'. La web de la farmacia marca si hay o no hay; no indica cuántas latas.'):'';
   const viejo=last&&(Date.now()-last)>3*864e5;
   $('warn').hidden=!viejo; if(viejo) $('warn').textContent='Este dato tiene más de 3 días. Confirme por teléfono antes de enviar a un paciente.';
   const show=showAll?list:yes;
@@ -195,6 +195,15 @@ function runState(){
   else if(c&&c.estado==='error') m.textContent='La última actualización falló. Se muestran los datos anteriores.';
   else if(!m.dataset.keep) m.textContent='';
   return activa;
+}
+// Texto de la fuente real de lo que se muestra: sale del campo fuente de cada fila, no de un texto fijo.
+function fuenteFv(list){
+  const g={};
+  list.forEach(r=>{const f=String(r.f||'Sin fuente registrada'),k=f.split(' · ')[0],o=g[k]=g[k]||{n:0,t:0,f},t=+new Date(r.t);o.n++;if(t>o.t){o.t=t;o.f=f;}});
+  const nom=(k,o)=>{if(/^farma value/i.test(k))return 'portal de Farma Value, leído el '+fmt(o.t);const c=(o.f.match(/corte (\d{2}-\d{2}-\d{4})/)||[])[1];return k+(c?', corte del '+c:'')+', cargado el '+fmt(o.t);};
+  const ks=Object.keys(g).sort((a,b)=>g[b].n-g[a].n);
+  if(ks.length===1)return ('Fuente: '+nom(ks[0],g[ks[0]])).replace(/\.$/,'')+'.';
+  return 'Fuentes: '+ks.map(k=>nom(k,g[k])+' ('+g[k].n+' '+(g[k].n===1?'sucursal':'sucursales')+')').join('; ')+'.';
 }
 async function load(){
   try{
