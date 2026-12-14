@@ -105,7 +105,7 @@ try {
     const pid = idProducto(nombre || '');
     const cant = Number((existencia || '').replace(/[^\d.-]/g, ''));
     if (!pid || isNaN(cant)) continue;
-    out.push({ codigo: sucursal.toUpperCase(), producto_id: pid, cantidad: Math.floor(cant), nombre });
+    out.push({ codigo: sucursal.toUpperCase(), producto_id: pid, cantidad: Math.max(0, Math.floor(cant)), nombre });
   }
   paso(`${out.length} filas con producto y sucursal reconocidos (de ${filas.length} leídas)`);
   fs.writeFileSync(`${CAP}/ahorro-filas.json`, JSON.stringify(out, null, 2));
