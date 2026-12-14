@@ -389,12 +389,16 @@ async function dondeComprar(codigo, ciudad) {
     <label for="selCiu">Tu ciudad</label>
     <select id="selCiu"><option value="">Selecciona…</option>${d.ciudades.map(c => `<option ${c === d.ciudad ? 'selected' : ''}>${C.esc(c)}</option>`).join('')}</select>
     <div id="lisSuc" style="margin-top:12px;max-height:50vh;overflow:auto">${!d.ciudad ? '<p class="muted small">Elige tu ciudad para ver las farmacias participantes.</p>' :
-      d.sucursales.length ? d.sucursales.map(s => `<div style="border-bottom:1px solid var(--line);padding:10px 0">
+      d.sucursales.length ? d.sucursales.map(s => { const dir = encodeURIComponent([s.direccion, s.nombre, d.ciudad].filter(Boolean).join(', ')); return `<div style="border-bottom:1px solid var(--line);padding:10px 0">
         <b>${C.esc(s.cadena === 'Otro' ? s.nombre : s.cadena)}</b> ${s.estado ? est[s.estado] : ''}
         <div class="small">${C.esc(s.cadena === 'Otro' ? '' : s.nombre)}</div>
         <div class="small muted">${C.esc(s.direccion || '')}</div>
         ${s.actualizado ? `<div class="small muted">Actualizado: ${C.fechaHora(s.actualizado)}</div>` : ''}
-        <button class="btn sm ghost" style="margin-top:6px" data-nohay="${s.id}">No la encontré aquí</button></div>`).join('')
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+          <a class="btn sm light" href="https://www.google.com/maps/search/?api=1&query=${dir}" target="_blank" rel="noopener">Cómo llegar (Google Maps)</a>
+          <a class="btn sm light" href="https://waze.com/ul?q=${dir}&navigate=yes" target="_blank" rel="noopener">Waze</a>
+        </div>
+        <button class="btn sm ghost" style="margin-top:6px" data-nohay="${s.id}">No la encontré aquí</button></div>`; }).join('')
       : '<p class="muted small">Aún no hay farmacias participantes en esta ciudad. Escríbenos por WhatsApp y te ayudamos.</p>'}</div>
     <p class="small muted">La disponibilidad es una referencia y puede cambiar durante el día.</p>
     <button class="btn block" id="bCerrar">Cerrar</button>`;
