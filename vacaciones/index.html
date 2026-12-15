@@ -194,6 +194,8 @@ function vMia(){
     <div class="row2"><div><label class="f" for="ini">Desde</label><input type="date" id="ini" required value="${ed?ed.ini:''}"></div><div><label class="f" for="fin">Hasta</label><input type="date" id="fin" required value="${ed?ed.fin:''}"></div></div>
     <label class="f" for="mot">Motivo</label><textarea id="mot" maxlength="500" placeholder="Ej.: vacaciones de fin de año">${ed?esc(ed.motivo):''}</textarea>
     <div id="adj" hidden><label class="f" for="scan">Escaneo o foto de la incapacidad (obligatorio)</label><input type="file" id="scan" accept="image/*,application/pdf"><div id="scanv" class="meta"></div></div>
+    <label class="f" style="margin-top:16px"><input type="checkbox" id="acepto2" style="width:auto;min-height:0"> Leí la acción de personal que se generará con esta solicitud y la firmo de conformidad electrónicamente al enviarla.</label>
+    <p class="meta">La firma solo certifica que la solicitaste y la conoces; la decisión de aprobarla o no es de tus jefaturas.</p>
     <div id="live"></div>
     <div class="acts"><button class="btn" id="env">${ed?'Reenviar':'Enviar solicitud'}</button>${ed?'<button type="button" class="btn alt" id="canc-ed">Cancelar corrección</button>':''}</div>
     <p class="meta">Ruta de aprobación: ${['controller','gerente_distrito','jefe_visitador'].includes(D.me.role)?'Gerencia General':'Jefe de Visitadores → Gerencia General'}</p>
@@ -201,7 +203,7 @@ function vMia(){
   </section></div>
   <section class="card"><h2>Mis solicitudes</h2>${mias.length?mias.map(s=>`<div class="req"><h3>${TIPOS[s.tipo].t}</h3>
    <div class="meta">${F(P(s.ini))} – ${F(P(s.fin))} · ${s.dias} días${s.motivo?' · '+esc(s.motivo):''}</div>${steps(s)}${est(s)}${coments(s)}${scanBox(s)}
-   <div class="acts">${s.estado==='dev'?`<button class="btn alt" data-edit="${s.id}">Corregir y reenviar</button>`:''}${['pend','dev'].includes(s.estado)?`<button class="btn alt" data-cancel="${s.id}">Cancelar solicitud</button>`:''}${s.estado==='ok'?(firmada(s)?`<button class="btn alt" data-doc="${s.id}">Acción de personal (firmada)</button>`:`<button class="btn" data-doc="${s.id}">Firmar acción de personal</button>`):''}</div></div>`).join(''):'<div class="empty">Aún no tienes solicitudes.</div>'}</section>`;
+   <div class="acts">${s.estado==='dev'?`<button class="btn alt" data-edit="${s.id}">Corregir y reenviar</button>`:''}${['pend','dev'].includes(s.estado)?`<button class="btn alt" data-cancel="${s.id}">Cancelar solicitud</button>`:''}${s.estado!=='cancelada'?(firmada(s)?`<button class="btn alt" data-doc="${s.id}">Acción de personal (firmada)</button>`:`<button class="btn" data-doc="${s.id}">Firmar acción de personal</button>`):''}</div></div>`).join(''):'<div class="empty">Aún no tienes solicitudes.</div>'}</section>`;
 }
 function live(){
   if(!$('ini'))return;
@@ -213,7 +215,7 @@ function live(){
   let saldo=D.saldo;if(EDIT&&saldo&&!saldo.sin_ingreso){const o=D.solicitudes.find(x=>x.id===EDIT);if(o&&TIPOS[o.tipo].d)saldo={...saldo,libre:saldo.libre+o.dias}}
   const L=alertas(s,D.me.pais,saldo);
   $('live').innerHTML=`<div class="count"><span><b>${n}</b> ${MODOS[D.modo]}</span><span class="meta">${en.length?'Asuetos: '+en.map(a=>esc(a.nombre)+' ('+F(P(a.fecha))+')').join(', ')+' · ':''}${TIPOS[s.tipo].d?'se descuentan del saldo':'no se descuentan'}</span></div>${W(L)}`;
-  $('env').disabled=BUSY||L.some(x=>x[0]==='stop');
+  $('env').disabled=BUSY||L.some(x=>x[0]==='stop')||!$('acepto2').checked;
 }
 function vAprob(){
   const mine=D.solicitudes.filter(s=>s.estado==='pend'&&s.ruta[s.paso]===D.me.id);
@@ -321,7 +323,10 @@ async function enviar(){
     let id=EDIT;
     if(EDIT){const r=await sb.rpc('vac_corregir',{p_id:EDIT,p_tipo:tipo,p_ini:ini,p_fin:fin,p_motivo:mot,p_scan:path});if(r.error)throw r.error}
     else{const r=await sb.rpc('vac_crear',{p_tipo:tipo,p_ini:ini,p_fin:fin,p_motivo:mot,p_scan:path});if(r.error)throw r.error;id=r.data}
-    avisar(id);EDIT=null;SCAN=null;toast('Solicitud enviada');await cargar();
+    /* la firma del colaborador va junto con el envío: la decisión de aprobar sigue siendo de las jefaturas */
+    const rf=await sb.rpc('vac_firmar',{p_id:id});
+    if(rf.error&&!/ya\s+(fue|está)\s+firmad/i.test(rf.error.message||''))toast('Solicitud enviada, pero no se pudo registrar tu firma: '+msg(rf.error),7000);
+    avisar(id);EDIT=null;SCAN=null;toast('Solicitud enviada y firmada');await cargar();
   }catch(e){toast(msg(e),6000)}finally{BUSY=false;live()}
 }
 async function decidir(id,a){
