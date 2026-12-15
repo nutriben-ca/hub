@@ -204,6 +204,12 @@ function medio(r) {
   const yt = u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/);
   if (r.tipo === 'video' && yt) return `<div style="position:relative;padding-top:56.25%;margin-top:8px"><iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" title="${C.esc(r.titulo)}" loading="lazy" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:10px"></iframe></div>`;
   if (r.tipo === 'video' && /\.(mp4|webm)(\?|$)/i.test(u)) return `<video controls preload="none" style="width:100%;border-radius:10px;margin-top:8px" src="${C.esc(u)}"></video>`;
+  if (r.tipo === 'imagenes') {
+    const im = (r.contenido || '').split('\n').map(x => x.trim()).filter(x => /^https:\/\//i.test(x)); if (!im.length) return '';
+    return `<div class="seq" data-n="${im.length}" style="margin-top:8px"><div class="seqv" style="display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;-webkit-overflow-scrolling:touch" tabindex="0" aria-label="${C.esc(r.titulo)}">
+      ${im.map((x, i) => `<img src="${C.esc(x)}" alt="${C.esc(r.titulo)}, imagen ${i + 1} de ${im.length}" loading="lazy" style="flex:0 0 100%;width:100%;scroll-snap-align:center;border-radius:10px;object-fit:contain">`).join('')}</div>
+      ${im.length > 1 ? `<div class="small muted seqc" style="text-align:center;margin-top:4px">1 / ${im.length} · desliza →</div>` : ''}</div>`;
+  }
   if (r.tipo === 'guia') return `<details class="tyc"><summary>Leer</summary><p style="white-space:pre-wrap">${C.esc(r.contenido || '')}</p></details>`;
   return `<a class="btn sm ghost" style="margin-top:8px" href="${C.esc(u)}" target="_blank" rel="noopener">${r.tipo === 'video' ? 'Ver video' : 'Abrir'}</a>`;
 }
@@ -215,6 +221,13 @@ function biblioteca() {
       ${r.descripcion ? `<div class="small muted">${C.esc(r.descripcion)}</div>` : ''}${medio(r)}</div>`).join('')).join('') +
     '<p class="small muted" style="text-align:center">Esta información es educativa y no sustituye la consulta con tu pediatra.</p>';
 }
+
+document.addEventListener('scroll', e => {
+  const v = e.target; if (!v || !v.classList || !v.classList.contains('seqv')) return;
+  const c = v.parentElement.querySelector('.seqc'); if (!c) return;
+  const n = +v.parentElement.dataset.n, i = Math.min(n, Math.round(v.scrollLeft / v.clientWidth) + 1);
+  c.textContent = i + ' / ' + n + ' · desliza →';
+}, true);
 
 // ---------- Enfermera: agendar llamada ----------
 function tarjetaEnfermera() {
