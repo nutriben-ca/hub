@@ -203,7 +203,7 @@ function vMia(){
   </section></div>
   <section class="card"><h2>Mis solicitudes</h2>${mias.length?mias.map(s=>`<div class="req"><h3>${TIPOS[s.tipo].t}</h3>
    <div class="meta">${F(P(s.ini))} – ${F(P(s.fin))} · ${s.dias} días${s.motivo?' · '+esc(s.motivo):''}</div>${steps(s)}${est(s)}${coments(s)}${scanBox(s)}
-   <div class="acts">${s.estado==='dev'?`<button class="btn alt" data-edit="${s.id}">Corregir y reenviar</button>`:''}${['pend','dev'].includes(s.estado)?`<button class="btn alt" data-cancel="${s.id}">Cancelar solicitud</button>`:''}${s.estado!=='cancelada'?(firmada(s)?`<button class="btn alt" data-doc="${s.id}">Acción de personal (firmada)</button>`:`<button class="btn" data-doc="${s.id}">Firmar acción de personal</button>`):''}</div></div>`).join(''):'<div class="empty">Aún no tienes solicitudes.</div>'}</section>`;
+   <div class="acts">${s.estado==='dev'?`<button class="btn alt" data-edit="${s.id}">Corregir y reenviar</button>`:''}${['pend','dev'].includes(s.estado)?`<button class="btn alt" data-cancel="${s.id}">Cancelar solicitud</button>`:''}${s.estado!=='cancelada'?(firmada(s)?`<button class="btn alt" data-doc="${s.id}">Acción de personal (firmada)</button>`:`<button class="btn" data-firmar="${s.id}">Firmar ahora</button><button class="btn alt" data-doc="${s.id}">Ver antes de firmar</button>`):''}</div></div>`).join(''):'<div class="empty">Aún no tienes solicitudes.</div>'}</section>`;
 }
 function live(){
   if(!$('ini'))return;
@@ -398,6 +398,7 @@ document.addEventListener('click',async e=>{
     t.disabled=true;const r=await sb.rpc('vac_decidir_ajuste',{p_id:id,p_accion:t.dataset.aj,p_comentario:c||null});
     if(r.error){toast(msg(r.error),6000);t.disabled=false;return}
     toast(t.dataset.aj==='ok'?'Ajuste aprobado y aplicado':'Ajuste rechazado');await cargar();return}
+  if(t.dataset.firmar){t.disabled=true;const r=await sb.rpc('vac_firmar',{p_id:t.dataset.firmar});if(r.error){toast(msg(r.error),6000);t.disabled=false;return}toast('Firmada');await cargar();return}
   if(t.id==='csv')csv();
   if(t.id==='firmar'){t.disabled=true;const r=await sb.rpc('vac_firmar',{p_id:t.dataset.id});if(r.error){toast(msg(r.error));t.disabled=false;return}toast('Acción de personal firmada');await cargar();return}
 });
