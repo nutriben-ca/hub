@@ -119,7 +119,7 @@ function shell() {
   if (!soloEnf) {
     if (YO.gerencia) tabs.unshift(['resumen', 'Resumen']);
     if (YO.gerencia || YO.rol === 'controller') tabs.push(['canjes', 'Canjes y reembolsos']);
-    tabs.push(['inventario', 'Inventario y desabasto'], ['sucursales', 'Farmacias y PIN' + (PEND ? ' (' + PEND + ')' : '')]);
+    tabs.push(['inventario', 'Inventario'], ['sucursales', 'Farmacias y PIN' + (PEND ? ' (' + PEND + ')' : '')]);
     if (YO.admin) tabs.splice(tabs.length - 1, 0, ['plantillas', 'Crear cupones']);
     if (YO.enfermera) tabs.push(['enfermeria', 'Enfermería']);
     if (YO.admin) tabs.push(['recursos', 'Biblioteca']);
@@ -654,7 +654,7 @@ async function sucursales() {
   };
 }
 
-// ---------- Inventario y desabasto ----------
+// ---------- Inventario ----------
 async function inventario() {
   const cont = $('#cont'); cont.innerHTML = '<div class="card"><span class="spinner"></span></div>';
   let des = [], inv = [], sucs = [], prods = [];

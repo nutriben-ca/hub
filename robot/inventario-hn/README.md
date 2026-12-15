@@ -1,6 +1,6 @@
 # Robots de inventario Honduras (Ahorro / Kielsa) — cuponera
 
-Alimentan `cup_inventario` (misma tabla que usa la pestaña "Inventario y desabasto" de la
+Alimentan `cup_inventario` (misma tabla que usa la pestaña "Inventario" de la
 cuponera) con el inventario de Nutribén en Farmacias del Ahorro y en Kielsa, en vez de depender
 de una carga manual de CSV. Usan el mismo RPC que la carga manual (`cup_cargar_inventario`), así
 que una corrida de robot y una carga manual son indistinguibles para la consola salvo por la
@@ -38,7 +38,7 @@ regex acepta ambas formas.
 
 ## Botón "Actualizar ahora" en la consola
 
-La pestaña "Inventario y desabasto" de la cuponera (solo admins) tiene un botón que pide una
+La pestaña "Inventario" de la cuponera (solo admins) tiene un botón que pide una
 corrida a demanda de los dos robots, con freno de 1 hora entre actualizaciones (y bloqueo de 40
 min mientras una corrida está en curso). Funciona igual que el botón de "Dónde hay Nutribén":
 
