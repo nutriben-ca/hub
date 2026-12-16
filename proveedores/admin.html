@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Proveedores | Casa Ferne</title>
+<style>
+  :root{--navy:#0033A1;--sky:#00A0DF;--bg:#f4f6fb;}
+  *{box-sizing:border-box;font-family:Segoe UI,Arial,sans-serif;}
+  body{margin:0;background:var(--bg);min-height:100vh;}
+  header{background:var(--navy);color:#fff;padding:16px 24px;display:flex;justify-content:space-between;align-items:center;}
+  header button{background:transparent;border:1px solid rgba(255,255,255,.5);color:#fff;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:13px;}
+  main{max-width:1000px;margin:24px auto;padding:0 20px 60px;}
+  .lock{max-width:340px;margin:120px auto;background:#fff;padding:30px;border-radius:12px;box-shadow:0 8px 30px rgba(0,51,161,.12);}
+  .lock h2{color:var(--navy);margin-top:0;font-size:18px;}
+  input,select{width:100%;padding:10px;border:1px solid #cfd8ea;border-radius:8px;font-size:14px;margin-top:6px;}
+  label{font-size:13px;color:#334;margin-top:12px;display:block;}
+  button.main{margin-top:18px;width:100%;padding:11px;border:none;border-radius:8px;background:var(--navy);color:#fff;font-weight:600;cursor:pointer;}
+  .tabs{display:flex;gap:8px;margin-bottom:18px;}
+  .tabs button{padding:9px 16px;border-radius:8px;border:1px solid #cfd8ea;background:#fff;cursor:pointer;font-size:13px;}
+  .tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy);}
+  .panel{background:#fff;border-radius:10px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,.05);}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #eef1f8;}
+  th{color:#667;font-weight:600;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .chk{display:flex;align-items:center;gap:8px;margin-top:14px;}
+  .chk input{width:auto;}
+  .msg{font-size:13px;margin-top:10px;}
+  .msg.ok{color:#1a7f37;} .msg.err{color:#c0392b;}
+  .badge{font-size:11px;padding:2px 7px;border-radius:5px;background:#eef2fb;color:var(--navy);}
+  .badge.off{background:#fde8e8;color:#c0392b;}
+</style>
+</head>
+<body>
+<div id="lock" class="lock">
+  <h2>Admin · Portal de Proveedores</h2>
+  <label>Código de administrador</label>
+  <input id="code" type="password" onkeydown="if(event.key==='Enter')entrar()">
+  <button class="main" onclick="entrar()">Entrar</button>
+  <div class="msg err" id="lockErr"></div>
+</div>
+
+<div id="app" style="display:none">
+<header>
+  <div>Admin · Portal de Proveedores — Casa Ferne</div>
+  <button onclick="salir()">Salir</button>
+</header>
+<main>
+  <div class="tabs">
+    <button class="on" data-tab="cuentas">Cuentas</button>
+    <button data-tab="subir">Subir documento</button>
+    <button data-tab="docs">Documentos</button>
+    <button data-tab="log">Bitácora de acceso</button>
+  </div>
+
+  <div class="panel" id="tab-cuentas">
+    <h3>Crear cuenta</h3>
+    <div class="row2">
+      <div><label>Usuario</label><input id="nu_usuario" placeholder="ej. promesa"></div>
+      <div><label>Empresa</label><input id="nu_empresa" placeholder="ej. Promesa"></div>
+    </div>
+    <div class="row2">
+      <div><label>Contraseña</label><input id="nu_password" type="text"></div>
+      <div><label>País</label>
+        <select id="nu_pais">
+          <option>Honduras</option><option>El Salvador</option><option>Nicaragua</option><option>Costa Rica</option>
+        </select>
+      </div>
+    </div>
+    <div class="chk"><input type="checkbox" id="nu_todos"><label style="margin:0">Acceso a todos los países (casa matriz Alter)</label></div>
+    <button class="main" onclick="crearCuenta()">Crear</button>
+    <div class="msg" id="cuentaMsg"></div>
+    <h3 style="margin-top:28px">Cuentas existentes</h3>
+    <table id="tablaCuentas"><thead><tr><th>Usuario</th><th>Empresa</th><th>País</th><th>Estado</th><th></th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <div class="panel" id="tab-subir" style="display:none">
+    <h3>Subir documento</h3>
+    <div class="row2">
+      <div><label>País</label>
+        <select id="up_pais"><option>Honduras</option><option>El Salvador</option><option>Nicaragua</option><option>Costa Rica</option></select>
+      </div>
+      <div><label>Categoría</label>
+        <select id="up_categoria">
+          <option>CLV</option><option>Poderes</option><option>Etiquetas</option><option>Fichas Tecnicas</option><option>Registros Sanitarios</option>
+        </select>
+      </div>
+    </div>
+    <label>Archivo (PDF, imagen, etc. — hasta ~5 MB)</label>
+    <input id="up_file" type="file">
+    <button class="main" onclick="subirDocumento()">Subir</button>
+    <div class="msg" id="subirMsg"></div>
+  </div>
+
+  <div class="panel" id="tab-docs" style="display:none">
+    <h3>Documentos cargados</h3>
+    <table id="tablaDocs"><thead><tr><th>País</th><th>Categoría</th><th>Nombre</th><th>Fecha</th><th></th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <div class="panel" id="tab-log" style="display:none">
+    <h3>Últimos 200 eventos</h3>
+    <table id="tablaLog"><thead><tr><th>Fecha</th><th>Usuario</th><th>Evento</th><th>Documento</th><th>IP</th></tr></thead><tbody></tbody></table>
+  </div>
+</main>
+</div>
+
+<script>
+const FN = "https://lzljnszgqjxxufpkcolv.supabase.co/functions/v1/prov-admin";
+let CODE = sessionStorage.getItem('prov_admin_code') || '';
+
+async function call(action, extra){
+  const r = await fetch(FN, { method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({ code: CODE, action, ...extra }) });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || 'Error');
+  return data;
+}
+
+async function entrar(){
+  const code = document.getElementById('code').value;
+  CODE = code;
+  try {
+    await call('list_cuentas', {});
+    sessionStorage.setItem('prov_admin_code', code);
+    document.getElementById('lock').style.display='none';
+    document.getElementById('app').style.display='block';
+    cargarCuentas(); cargarDocs(); cargarLog();
+  } catch(ex) {
+    document.getElementById('lockErr').textContent = 'Código incorrecto';
+  }
+}
+function salir(){ sessionStorage.removeItem('prov_admin_code'); location.reload(); }
+
+document.querySelectorAll('.tabs button').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    ['cuentas','subir','docs','log'].forEach(t=>document.getElementById('tab-'+t).style.display = (t===b.dataset.tab)?'block':'none');
+  });
+});
+
+async function cargarCuentas(){
+  const data = await call('list_cuentas', {});
+  const tb = document.querySelector('#tablaCuentas tbody'); tb.innerHTML='';
+  data.cuentas.forEach(c=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${c.usuario}</td><td>${c.empresa}</td><td>${c.ve_todos_paises?'Todos':c.pais}</td>
+      <td><span class="badge ${c.activo?'':'off'}">${c.activo?'Activo':'Inactivo'}</span></td>
+      <td><button onclick="toggleCuenta('${c.id}', ${!c.activo})">${c.activo?'Desactivar':'Activar'}</button></td>`;
+    tb.appendChild(tr);
+  });
+}
+async function toggleCuenta(id, activo){ await call('activar_cuenta', { cuenta_id:id, activo }); cargarCuentas(); }
+
+async function crearCuenta(){
+  const msg = document.getElementById('cuentaMsg'); msg.className='msg';
+  try {
+    await call('crear_cuenta', {
+      usuario: document.getElementById('nu_usuario').value,
+      empresa: document.getElementById('nu_empresa').value,
+      password: document.getElementById('nu_password').value,
+      pais: document.getElementById('nu_pais').value,
+      ve_todos_paises: document.getElementById('nu_todos').checked
+    });
+    msg.textContent = 'Cuenta creada.'; msg.className='msg ok';
+    cargarCuentas();
+  } catch(ex){ msg.textContent = ex.message; msg.className='msg err'; }
+}
+
+function fileToBase64(file){
+  return new Promise((res,rej)=>{
+    const r = new FileReader();
+    r.onload = ()=>res(r.result.split(',')[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+async function subirDocumento(){
+  const msg = document.getElementById('subirMsg'); msg.className='msg';
+  const file = document.getElementById('up_file').files[0];
+  if (!file) { msg.textContent='Selecciona un archivo'; msg.className='msg err'; return; }
+  if (file.size > 6*1024*1024) { msg.textContent='Archivo muy grande (máx. ~5-6 MB)'; msg.className='msg err'; return; }
+  msg.textContent = 'Subiendo...';
+  try {
+    const b64 = await fileToBase64(file);
+    await call('subir_documento', {
+      pais: document.getElementById('up_pais').value,
+      categoria: document.getElementById('up_categoria').value,
+      nombre: file.name,
+      content_type: file.type,
+      contenido_base64: b64
+    });
+    msg.textContent = 'Documento subido.'; msg.className='msg ok';
+    document.getElementById('up_file').value='';
+    cargarDocs();
+  } catch(ex){ msg.textContent = ex.message; msg.className='msg err'; }
+}
+
+async function cargarDocs(){
+  const data = await call('list_documentos', {});
+  const tb = document.querySelector('#tablaDocs tbody'); tb.innerHTML='';
+  data.documentos.forEach(d=>{
+    const tr = document.createElement('tr');
+    const fecha = new Date(d.created_at).toLocaleDateString('es-HN');
+    tr.innerHTML = `<td>${d.pais}</td><td>${d.categoria}</td><td>${d.nombre}</td><td>${fecha}</td>
+      <td><button onclick="eliminarDoc('${d.id}')">Eliminar</button></td>`;
+    tb.appendChild(tr);
+  });
+}
+async function eliminarDoc(id){
+  if (!confirm('¿Eliminar este documento? No se puede deshacer.')) return;
+  await call('eliminar_documento', { documento_id: id });
+  cargarDocs();
+}
+
+async function cargarLog(){
+  const data = await call('log', {});
+  const tb = document.querySelector('#tablaLog tbody'); tb.innerHTML='';
+  data.log.forEach(l=>{
+    const tr = document.createElement('tr');
+    const fecha = new Date(l.created_at).toLocaleString('es-HN');
+    tr.innerHTML = `<td>${fecha}</td><td>${l.usuario}</td><td>${l.evento}</td><td>${l.prov_documentos?.nombre||''}</td><td>${l.ip||''}</td>`;
+    tb.appendChild(tr);
+  });
+}
+</script>
+</body>
+</html>

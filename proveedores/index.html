@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal de Proveedores | Casa Ferne</title>
+<style>
+  :root{--navy:#0033A1;--sky:#00A0DF;--bg:#f4f6fb;}
+  *{box-sizing:border-box;font-family:Segoe UI,Arial,sans-serif;}
+  body{margin:0;min-height:100vh;background:var(--bg);display:flex;align-items:center;justify-content:center;}
+  .card{background:#fff;border-radius:14px;box-shadow:0 8px 30px rgba(0,51,161,.12);padding:36px 32px;width:100%;max-width:360px;}
+  h1{font-size:20px;color:var(--navy);margin:0 0 4px;}
+  p.sub{color:#667;font-size:13px;margin:0 0 24px;}
+  label{display:block;font-size:13px;color:#334;margin-bottom:6px;margin-top:16px;}
+  input{width:100%;padding:11px 12px;border:1px solid #cfd8ea;border-radius:8px;font-size:14px;}
+  input:focus{outline:2px solid var(--sky);border-color:var(--sky);}
+  button{margin-top:24px;width:100%;padding:12px;border:none;border-radius:8px;background:var(--navy);color:#fff;font-size:15px;font-weight:600;cursor:pointer;}
+  button:disabled{opacity:.6;cursor:default;}
+  .err{color:#c0392b;font-size:13px;margin-top:14px;display:none;}
+  .logo{font-weight:700;color:var(--navy);font-size:15px;letter-spacing:.5px;margin-bottom:18px;}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">CASA FERNE</div>
+  <h1>Portal de Proveedores</h1>
+  <p class="sub">CLV · Poderes · Etiquetas · Fichas técnicas · Registros sanitarios</p>
+  <form id="f">
+    <label>Usuario</label>
+    <input id="usuario" autocomplete="username" required>
+    <label>Contraseña</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button id="btn" type="submit">Entrar</button>
+    <div class="err" id="err"></div>
+  </form>
+</div>
+<script>
+const FN = "https://lzljnszgqjxxufpkcolv.supabase.co/functions/v1";
+const f = document.getElementById('f');
+const err = document.getElementById('err');
+const btn = document.getElementById('btn');
+
+f.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  err.style.display = 'none';
+  btn.disabled = true; btn.textContent = 'Entrando...';
+  try {
+    const usuario = document.getElementById('usuario').value.trim();
+    const password = document.getElementById('password').value;
+    const r = await fetch(FN + "/prov-auth", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ usuario, password })
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "Error al entrar");
+    sessionStorage.setItem('prov_token', data.token);
+    sessionStorage.setItem('prov_empresa', data.empresa || '');
+    sessionStorage.setItem('prov_pais', data.pais || '');
+    location.href = 'panel.html';
+  } catch (ex) {
+    err.textContent = ex.message;
+    err.style.display = 'block';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Entrar';
+  }
+});
+</script>
+</body>
+</html>

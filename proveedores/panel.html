@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Documentos | Casa Ferne</title>
+<style>
+  :root{--navy:#0033A1;--sky:#00A0DF;--bg:#f4f6fb;}
+  *{box-sizing:border-box;font-family:Segoe UI,Arial,sans-serif;}
+  body{margin:0;background:var(--bg);min-height:100vh;}
+  header{background:var(--navy);color:#fff;padding:16px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}
+  header .brand{font-weight:700;letter-spacing:.5px;}
+  header .who{font-size:13px;opacity:.9;}
+  header button{background:transparent;border:1px solid rgba(255,255,255,.5);color:#fff;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:13px;}
+  main{max-width:900px;margin:24px auto;padding:0 20px 60px;}
+  .filtro{margin-bottom:18px;display:flex;gap:10px;flex-wrap:wrap;}
+  .filtro select{padding:8px 10px;border-radius:8px;border:1px solid #cfd8ea;font-size:14px;}
+  .grupo{margin-bottom:26px;}
+  .grupo h2{font-size:15px;color:var(--navy);border-bottom:2px solid var(--sky);padding-bottom:6px;}
+  .doc{background:#fff;border-radius:10px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;box-shadow:0 2px 8px rgba(0,0,0,.05);}
+  .doc .nombre{font-size:14px;color:#223;}
+  .doc .meta{font-size:12px;color:#889;margin-top:2px;}
+  .doc a.dl{background:var(--sky);color:#fff;text-decoration:none;font-size:13px;font-weight:600;padding:8px 14px;border-radius:7px;white-space:nowrap;}
+  .vacio{color:#889;font-size:14px;padding:30px 0;text-align:center;}
+  .pais-tag{display:inline-block;background:#eef2fb;color:var(--navy);font-size:11px;font-weight:600;padding:2px 8px;border-radius:6px;margin-left:8px;}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand">CASA FERNE — Portal de Proveedores</div>
+    <div class="who" id="who"></div>
+  </div>
+  <button onclick="salir()">Salir</button>
+</header>
+<main>
+  <div class="filtro" id="filtroPais" style="display:none">
+    <select id="selPais"><option value="">Todos los países</option></select>
+  </div>
+  <div id="contenido"><p class="vacio">Cargando documentos...</p></div>
+</main>
+<script>
+const FN = "https://lzljnszgqjxxufpkcolv.supabase.co/functions/v1";
+const token = sessionStorage.getItem('prov_token');
+if (!token) location.href = 'index.html';
+
+document.getElementById('who').textContent =
+  (sessionStorage.getItem('prov_empresa') || '') +
+  (sessionStorage.getItem('prov_pais') ? ' · ' + sessionStorage.getItem('prov_pais') : ' · Acceso global');
+
+function salir(){ sessionStorage.clear(); location.href = 'index.html'; }
+
+const ORDEN_CAT = ['CLV','Poderes','Etiquetas','Fichas Tecnicas','Registros Sanitarios'];
+let TODOS = [];
+
+function render(filtroPais){
+  const cont = document.getElementById('contenido');
+  cont.innerHTML = '';
+  const lista = TODOS.filter(d => !filtroPais || d.pais === filtroPais);
+  if (!lista.length) { cont.innerHTML = '<p class="vacio">No hay documentos disponibles todavía.</p>'; return; }
+
+  const porCat = {};
+  lista.forEach(d => { (porCat[d.categoria] = porCat[d.categoria] || []).push(d); });
+
+  ORDEN_CAT.filter(c => porCat[c]).forEach(cat => {
+    const g = document.createElement('div'); g.className = 'grupo';
+    g.innerHTML = `<h2>${cat}</h2>`;
+    porCat[cat].forEach(d => {
+      const row = document.createElement('div'); row.className = 'doc';
+      const fecha = new Date(d.created_at).toLocaleDateString('es-HN');
+      row.innerHTML = `
+        <div>
+          <div class="nombre">${d.nombre}${filtroPais ? '' : '<span class="pais-tag">' + d.pais + '</span>'}</div>
+          <div class="meta">Subido: ${fecha}</div>
+        </div>
+        <a class="dl" href="#" data-id="${d.id}" data-nombre="${d.nombre}">Descargar</a>`;
+      g.appendChild(row);
+    });
+    cont.appendChild(g);
+  });
+
+  cont.querySelectorAll('a.dl').forEach(a => {
+    a.addEventListener('click', async (e) => {
+      e.preventDefault();
+      a.textContent = '...';
+      try {
+        const r = await fetch(FN + "/prov-download", {
+          method: "POST",
+          headers: {"content-type":"application/json"},
+          body: JSON.stringify({ token, documento_id: a.dataset.id })
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || 'No se pudo descargar');
+        window.location.href = data.url;
+      } catch(ex) { alert(ex.message); }
+      finally { a.textContent = 'Descargar'; }
+    });
+  });
+}
+
+(async function init(){
+  try {
+    const r = await fetch(FN + "/prov-list", {
+      method: "POST",
+      headers: {"content-type":"application/json"},
+      body: JSON.stringify({ token })
+    });
+    const data = await r.json();
+    if (!r.ok) { if (r.status === 401) { salir(); return; } throw new Error(data.error); }
+    TODOS = data.documentos || [];
+
+    if (data.todos) {
+      document.getElementById('filtroPais').style.display = 'flex';
+      const paises = [...new Set(TODOS.map(d => d.pais))].sort();
+      const sel = document.getElementById('selPais');
+      paises.forEach(p => { const o = document.createElement('option'); o.value = p; o.textContent = p; sel.appendChild(o); });
+      sel.addEventListener('change', () => render(sel.value));
+    }
+    render(data.todos ? '' : data.pais);
+  } catch(ex) {
+    document.getElementById('contenido').innerHTML = '<p class="vacio">' + ex.message + '</p>';
+  }
+})();
+</script>
+</body>
+</html>
