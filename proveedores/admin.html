@@ -91,8 +91,8 @@
         </select>
       </div>
     </div>
-    <label>Archivo (PDF, imagen, etc. — hasta ~5 MB)</label>
-    <input id="up_file" type="file">
+    <label>Archivos (PDF, imagen, etc. — hasta ~5 MB cada uno)</label>
+    <input id="up_file" type="file" multiple>
     <button class="main" onclick="subirDocumento()">Subir</button>
     <div class="msg" id="subirMsg"></div>
   </div>
@@ -237,24 +237,35 @@ function fileToBase64(file){
 }
 async function subirDocumento(){
   const msg = document.getElementById('subirMsg'); msg.className='msg';
-  const file = document.getElementById('up_file').files[0];
-  if (!file) { msg.textContent='Selecciona un archivo'; msg.className='msg err'; return; }
-  if (file.size > 6*1024*1024) { msg.textContent='Archivo muy grande (máx. ~5-6 MB)'; msg.className='msg err'; return; }
-  msg.textContent = 'Subiendo...';
-  try {
-    const b64 = await fileToBase64(file);
-    await call('subir_documento', {
-      pais: document.getElementById('up_pais').value,
-      categoria: document.getElementById('up_categoria').value,
-      nombre: file.name,
-      content_type: file.type,
-      contenido_base64: b64,
-      subido_por: CU?.full_name || 'Fernando'
-    });
-    msg.textContent = 'Documento subido.'; msg.className='msg ok';
-    document.getElementById('up_file').value='';
-    cargarDocs();
-  } catch(ex){ msg.textContent = ex.message; msg.className='msg err'; }
+  const files = Array.from(document.getElementById('up_file').files);
+  if (!files.length) { msg.textContent='Selecciona uno o más archivos'; msg.className='msg err'; return; }
+  const pais = document.getElementById('up_pais').value;
+  const categoria = document.getElementById('up_categoria').value;
+  let ok = 0, fallidos = [];
+  for (let i = 0; i < files.length; i++){
+    const file = files[i];
+    msg.textContent = `Subiendo ${i+1} de ${files.length}: ${file.name}...`;
+    if (file.size > 6*1024*1024) { fallidos.push(`${file.name} (muy grande)`); continue; }
+    try {
+      const b64 = await fileToBase64(file);
+      await call('subir_documento', {
+        pais, categoria,
+        nombre: file.name,
+        content_type: file.type,
+        contenido_base64: b64,
+        subido_por: CU?.full_name || 'Fernando'
+      });
+      ok++;
+    } catch(ex){ fallidos.push(`${file.name} (${ex.message})`); }
+  }
+  if (fallidos.length){
+    msg.textContent = `${ok} de ${files.length} subidos. Fallaron: ${fallidos.join(', ')}`;
+    msg.className = ok ? 'msg' : 'msg err';
+  } else {
+    msg.textContent = `${ok} documento(s) subido(s).`; msg.className='msg ok';
+  }
+  document.getElementById('up_file').value='';
+  cargarDocs();
 }
 
 async function cargarDocs(){
