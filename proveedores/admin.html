@@ -91,7 +91,7 @@
         </select>
       </div>
     </div>
-    <label>Archivos (PDF, imagen, etc. — hasta ~5 MB cada uno)</label>
+    <label>Archivos (PDF, imagen, diseño, etc. — hasta ~20 MB cada uno)</label>
     <input id="up_file" type="file" multiple>
     <button class="main" onclick="subirDocumento()">Subir</button>
     <div class="msg" id="subirMsg"></div>
@@ -245,7 +245,7 @@ async function subirDocumento(){
   for (let i = 0; i < files.length; i++){
     const file = files[i];
     msg.textContent = `Subiendo ${i+1} de ${files.length}: ${file.name}...`;
-    if (file.size > 6*1024*1024) { fallidos.push(`${file.name} (muy grande)`); continue; }
+    if (file.size > 20*1024*1024) { fallidos.push(`${file.name} (muy grande, máx. 20 MB)`); continue; }
     try {
       const b64 = await fileToBase64(file);
       await call('subir_documento', {
