@@ -30,20 +30,24 @@
   .msg.ok{color:#1a7f37;} .msg.err{color:#c0392b;}
   .badge{font-size:11px;padding:2px 7px;border-radius:5px;background:#eef2fb;color:var(--navy);}
   .badge.off{background:#fde8e8;color:#c0392b;}
+  .pw-w{position:relative}.pw-eye{position:absolute;right:8px;top:8px;border:none;background:none;cursor:pointer;font-size:15px}
 </style>
 </head>
 <body>
 <div id="lock" class="lock">
   <h2>Admin · Portal de Proveedores</h2>
-  <label>Código de administrador</label>
-  <input id="code" type="password" onkeydown="if(event.key==='Enter')entrar()">
-  <button class="main" onclick="entrar()">Entrar</button>
+  <p style="font-size:13px;color:#667;margin-top:-6px">Entra con tu mismo usuario y contraseña del hub (Gastos, Plan de Acción, etc.)</p>
+  <label>Correo</label>
+  <input id="l-email" type="email" autocomplete="username" placeholder="tu.correo@casaferne.com">
+  <label>Contraseña</label>
+  <div class="pw-w"><input id="l-pw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')entrar()"><button type="button" class="pw-eye" onclick="tpw()">👁</button></div>
+  <button class="main" onclick="entrar()" id="btnEntrar">Entrar</button>
   <div class="msg err" id="lockErr"></div>
 </div>
 
 <div id="app" style="display:none">
 <header>
-  <div>Admin · Portal de Proveedores — Casa Ferne</div>
+  <div id="whoami">Admin · Portal de Proveedores — Casa Ferne</div>
   <button onclick="salir()">Salir</button>
 </header>
 <main>
@@ -106,30 +110,86 @@
 </div>
 
 <script>
-const FN = "https://lzljnszgqjxxufpkcolv.supabase.co/functions/v1/prov-admin";
-let CODE = sessionStorage.getItem('prov_admin_code') || '';
+const SB='https://lzljnszgqjxxufpkcolv.supabase.co';
+const SK='sb_publishable_U3BePGKe_qc4uBbHuL4_OA_8jbY0iMJ';
+const SHARED_KEY='nb-plan-auth'; // misma sesión que Gastos, Plan de Acción, Vacaciones, etc.
+const FN=SB+'/functions/v1/prov-admin';
 
-async function call(action, extra){
-  const r = await fetch(FN, { method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({ code: CODE, action, ...extra }) });
-  const data = await r.json();
-  if (!r.ok) throw new Error(data.error || 'Error');
+let AUTH={access_token:null,refresh_token:null};
+let CU=null;
+
+function readShared(){try{const s=JSON.parse(localStorage.getItem(SHARED_KEY)||'null');return (s&&s.refresh_token)?s:null}catch(_){return null}}
+function writeShared(j){try{if(j&&j.access_token&&j.refresh_token){const exp=j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600);localStorage.setItem(SHARED_KEY,JSON.stringify({access_token:j.access_token,refresh_token:j.refresh_token,token_type:j.token_type||'bearer',expires_in:j.expires_in||3600,expires_at:exp,user:j.user}))}}catch(_){}}
+function clearAuth(){AUTH={access_token:null,refresh_token:null};try{localStorage.removeItem(SHARED_KEY)}catch(_){}}
+
+async function authToken(body,grant){
+  const r=await fetch(SB+'/auth/v1/token?grant_type='+grant,{method:'POST',headers:{'apikey':SK,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error_description||j.msg||'Error de autenticación');
+  AUTH.access_token=j.access_token; AUTH.refresh_token=j.refresh_token; writeShared(j);
+  return j;
+}
+let _refreshing=null;
+function refreshSession(){
+  const sh=readShared();
+  if(sh && sh.refresh_token!==AUTH.refresh_token){
+    if(sh.expires_at && sh.expires_at>Date.now()/1000+60 && sh.user){
+      AUTH.access_token=sh.access_token; AUTH.refresh_token=sh.refresh_token;
+      return Promise.resolve(sh);
+    }
+    AUTH.refresh_token=sh.refresh_token;
+  }
+  if(!AUTH.refresh_token) return Promise.reject(new Error('Sesión vencida'));
+  if(!_refreshing) _refreshing=authToken({refresh_token:AUTH.refresh_token},'refresh_token').finally(()=>{_refreshing=null});
+  return _refreshing;
+}
+async function rest(path){
+  const r=await fetch(SB+'/rest/v1/'+path,{headers:{'apikey':SK,'Authorization':'Bearer '+AUTH.access_token}});
+  if(!r.ok) throw new Error('Error consultando perfil');
+  return r.json();
+}
+async function call(action, extra, _retry=true){
+  const r=await fetch(FN,{method:"POST",headers:{"content-type":"application/json","Authorization":"Bearer "+AUTH.access_token},body:JSON.stringify({action, ...extra})});
+  if(r.status===401 && _retry){ try{await refreshSession()}catch(_){throw new Error('Sesión vencida. Ingresa de nuevo.')} return call(action,extra,false); }
+  const data=await r.json();
+  if(!r.ok) throw new Error(data.error||'Error');
   return data;
 }
 
+function tpw(){const i=document.getElementById('l-pw'); i.type=i.type==='password'?'text':'password';}
+
 async function entrar(){
-  const code = document.getElementById('code').value;
-  CODE = code;
-  try {
-    await call('list_cuentas', {});
-    sessionStorage.setItem('prov_admin_code', code);
-    document.getElementById('lock').style.display='none';
-    document.getElementById('app').style.display='block';
-    cargarCuentas(); cargarDocs(); cargarLog();
-  } catch(ex) {
-    document.getElementById('lockErr').textContent = 'Código incorrecto';
+  const email=document.getElementById('l-email').value.trim();
+  const pass=document.getElementById('l-pw').value;
+  const err=document.getElementById('lockErr'); err.style.display='none';
+  const btn=document.getElementById('btnEntrar'); btn.disabled=true; btn.textContent='Entrando...';
+  try{
+    await authToken({email,password:pass},'password');
+    await cargarPerfilYEntrar();
+  }catch(ex){
+    err.textContent = ex.message; err.style.display='block';
+  }finally{
+    btn.disabled=false; btn.textContent='Entrar';
   }
 }
-function salir(){ sessionStorage.removeItem('prov_admin_code'); location.reload(); }
+
+async function cargarPerfilYEntrar(){
+  const rows = await rest('expense_profiles?select=id,full_name,role,is_active&auth_user_id=eq.'+(JSON.parse(atob(AUTH.access_token.split('.')[1]))).sub);
+  const p = rows[0];
+  if(!p || !p.is_active || p.role!=='gerente_general'){
+    clearAuth();
+    document.getElementById('lockErr').textContent = 'Tu cuenta no tiene acceso a este panel.';
+    document.getElementById('lockErr').style.display='block';
+    return;
+  }
+  CU = p;
+  document.getElementById('lock').style.display='none';
+  document.getElementById('app').style.display='block';
+  document.getElementById('whoami').textContent = 'Admin · Portal de Proveedores — ' + p.full_name;
+  cargarCuentas(); cargarDocs(); cargarLog();
+}
+
+function salir(){ clearAuth(); location.reload(); }
 
 document.querySelectorAll('.tabs button').forEach(b=>{
   b.addEventListener('click', ()=>{
@@ -188,7 +248,8 @@ async function subirDocumento(){
       categoria: document.getElementById('up_categoria').value,
       nombre: file.name,
       content_type: file.type,
-      contenido_base64: b64
+      contenido_base64: b64,
+      subido_por: CU?.full_name || 'Fernando'
     });
     msg.textContent = 'Documento subido.'; msg.className='msg ok';
     document.getElementById('up_file').value='';
@@ -223,6 +284,16 @@ async function cargarLog(){
     tb.appendChild(tr);
   });
 }
+
+// Al cargar: si ya hay sesión compartida del hub, entrar directo sin pedir credenciales.
+(async function initAuto(){
+  const sh = readShared();
+  if (sh && sh.refresh_token) {
+    AUTH.refresh_token = sh.refresh_token;
+    try { await refreshSession(); await cargarPerfilYEntrar(); }
+    catch(_) { /* se queda en el login */ }
+  }
+})();
 </script>
 </body>
 </html>
