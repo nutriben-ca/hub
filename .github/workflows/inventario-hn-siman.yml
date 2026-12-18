@@ -29,6 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - run: npm install --no-audit --no-fund
       - run: node siman.mjs
         env:
           # A diferencia de ahorro/kielsa (ya validados), aquí el default es "1" (prueba) incluso
