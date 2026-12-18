@@ -1,4 +1,4 @@
-# Robots de inventario Honduras (Ahorro / Kielsa) — cuponera
+# Robots de inventario Honduras (Ahorro / Kielsa / Simán) — cuponera
 
 Alimentan `cup_inventario` (misma tabla que usa la pestaña "Inventario" de la
 cuponera) con el inventario de Nutribén en Farmacias del Ahorro y en Kielsa, en vez de depender
@@ -30,11 +30,23 @@ Ambos reconocen el producto por nombre con el mismo catálogo que usa el robot d
 (`cup_productos`); Kielsa nombra "Pro-Ox" donde el catálogo interno dice "Pro-Alfa", así que su
 regex acepta ambas formas.
 
+- **siman.mjs** (18-dic-2026): a diferencia de los dos anteriores, Simán no tiene portal de
+  proveedores — se lee del API público `webmail.farmaciasiman.com/.../api/Productos/inventario/
+  agrupado-por-ciudad`, sin login, una llamada por cada uno de los 12 SKU del catálogo (códigos
+  `1801-XXXX`, confirmados el 18-dic contra la tienda pública farmaciasiman.com; se excluye
+  `1801-0002` Confort 400G porque el catálogo de la cuponera solo tiene Confort 800G). El API omite
+  en silencio las sucursales en 0, así que el robot no carga solo lo que devuelve: parte de todas
+  las sucursales `SMN###` ya dadas de alta en `cup_sucursales` y pone 0 donde el API no reportó
+  nada, para no dejar números viejos en sucursales que se quedaron sin stock.
+  **Antes de este robot no existía ninguna automatización para Simán** — lo que se veía en la
+  consola como "Simán web · 13/16-dic-2026" eran dos cargas manuales sueltas (sin tag "· robot ·"),
+  hechas fuera de este repo, que ya no se refrescan.
+
 ## Secretos del repositorio (Settings → Secrets and variables → Actions)
 
 `AHORRO_USUARIO`, `AHORRO_PASSWORD`, `KIELSA_USUARIO`, `KIELSA_PASSWORD`, más los ya existentes
 `INVSV_SUPABASE_URL` / `INVSV_SUPABASE_SERVICE_KEY` (se reutilizan — mismo proyecto Supabase que
-`cup_inventario`).
+`cup_inventario`). `siman.mjs` no necesita secreto propio (API público sin login).
 
 ## Botón "Actualizar ahora" en la consola
 
@@ -66,3 +78,16 @@ función ni tocar los workflows).
 - Si hay más sucursales "no reales" (administrativas) que las vistas en las capturas del 10-dic.
 - Cuándo cambiar `CUP_INV_DRY_RUN` a `"0"` (y el `default` de `dry_run` de ambos workflows) para
   dejar de estar en modo prueba, tanto para el cron diario como para el botón del hub.
+
+### Pendiente para Simán específicamente
+
+- `siman.mjs` nunca corrió contra el API real desde este robot (solo se verificó el endpoint y los
+  12 códigos por separado). **Correr primero `workflow_dispatch` con `dry_run=1`** y revisar
+  `capturas/filas-siman.json` del artefacto: cuántas filas trajo cada SKU y la lista de "nombres sin
+  cruce" (sucursales que el API nombra distinto a como están en `cup_sucursales`) — si esa lista
+  sale larga, hay que ajustar la normalización de nombres antes de activar `DRY_RUN=0`.
+  Mientras no se valide, el workflow (a diferencia de ahorro/kielsa) por defecto corre en modo
+  prueba aun en el cron diario — hay que cambiar manualmente ese default a `'0'` cuando esté listo.
+- El workflow programado (5:20 a. m. Honduras) y el botón "Actualizar ahora" de la consola todavía
+  **no están conectados** — `cup-corrida` (función Edge) solo dispara `ahorro`/`kielsa`. Falta
+  agregar `siman: "inventario-hn-siman.yml"` a su mapa `CADENAS` una vez validado.
