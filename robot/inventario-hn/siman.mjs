@@ -65,8 +65,13 @@ async function corrida(patch) {
 
 async function leerSku(productoId) {
   const url = `${BASE}//api/Productos/inventario/agrupado-por-ciudad?productoId=${productoId}&ciudadId=001&sucursalId=5`;
-  const r = await fetch(url, { headers: { Accept: 'application/json' } });
-  if (!r.ok) throw new Error(`API Simán ${productoId}: HTTP ${r.status}`);
+  let r;
+  try {
+    r = await fetch(url, { headers: { Accept: 'application/json' } });
+  } catch (e) {
+    throw new Error(`API Simán ${productoId}: fetch falló (${e.cause?.code || e.cause?.message || e.message}) contra ${BASE}`);
+  }
+  if (!r.ok) throw new Error(`API Simán ${productoId}: HTTP ${r.status} — ${(await r.text()).slice(0, 300)}`);
   const data = await r.json();
   const filas = [];
   for (const ciudad of data.inventariosPorCiudad || []) {
@@ -78,7 +83,7 @@ async function leerSku(productoId) {
 }
 
 async function main() {
-  await corrida({ estado: 'corriendo', iniciado_at: new Date().toISOString() });
+  await corrida({ estado: 'corriendo', inicio_at: new Date().toISOString() });
 
   // Todas las sucursales Simán ya dadas de alta en la cuponera (SMN###), para poder poner 0 donde
   // el API no reporta nada (ver gotcha arriba).
@@ -114,18 +119,18 @@ async function main() {
   });
   paso(`filas a cargar (incluye ceros explícitos): ${lote.length}; unidades: ${lote.reduce((a, r) => a + r.cantidad, 0)}`);
 
-  if (DRY_RUN) { paso('DRY_RUN=1: no se escribió nada en cup_inventario'); await corrida({ estado: 'ok', terminado_at: new Date().toISOString(), detalle: `dry-run: ${lote.length} filas, ${sinCruce.size} sin cruce` }); return; }
+  if (DRY_RUN) { paso('DRY_RUN=1: no se escribió nada en cup_inventario'); await corrida({ estado: 'ok', fin_at: new Date().toISOString(), filas: lote.length, detalle: `dry-run: ${sinCruce.size} sin cruce` }); return; }
 
   if (sucs.length < 50) throw new Error(`Solo hay ${sucs.length} sucursales SMN### en cup_sucursales. No se escribe nada.`);
   for (let i = 0; i < lote.length; i += 500) {
     await sb('cup_inventario?on_conflict=sucursal_id,producto_id', { method: 'POST', body: lote.slice(i, i + 500), prefer: 'resolution=merge-duplicates,return=minimal' });
   }
   paso('carga a cup_inventario completa');
-  await corrida({ estado: 'ok', terminado_at: new Date().toISOString(), detalle: `${lote.length} filas, ${sinCruce.size} sin cruce` });
+  await corrida({ estado: 'ok', fin_at: new Date().toISOString(), filas: lote.length, detalle: `${sinCruce.size} sin cruce` });
 }
 
 main().catch(async (e) => {
   console.error('[siman] ERROR:', e.message);
-  await corrida({ estado: 'error', terminado_at: new Date().toISOString(), detalle: e.message });
+  await corrida({ estado: 'error', fin_at: new Date().toISOString(), detalle: e.message });
   process.exit(1);
 });
