@@ -2,5 +2,5 @@
   "name": "inventario-hn-robot",
   "private": true,
   "type": "module",
-  "dependencies": { "playwright": "1.49.1" }
+  "dependencies": { "playwright": "1.49.1", "undici": "6.21.0" }
 }

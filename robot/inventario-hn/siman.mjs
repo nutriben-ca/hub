@@ -14,8 +14,13 @@
 // en cup_sucursales y les pone 0 salvo que el API reporte stock, para que una sucursal que se queda
 // sin producto deje de aparecer con el número viejo.
 import fs from 'node:fs';
+import { Agent } from 'undici';
 
 const BASE = 'https://webmail.farmaciasiman.com/Farmacia-Ecommerce-General-Api';
+// El servidor (IIS viejo, por el nombre del API) rechaza el handshake TLS por defecto de Node
+// (ERR_SSL_SSLV3_ALERT_HANDSHAKE_FAILURE en la primera corrida de prueba, 18-dic-2026). Se fuerza
+// TLS 1.2 explícito, que es lo que suelen requerir estos servidores.
+const TLS_AGENT = new Agent({ connect: { minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2' } });
 const env = (k, req = true) => {
   const v = (process.env[k] || '').trim();
   if (!v && req) throw new Error(`Falta el secreto ${k}`);
@@ -67,7 +72,7 @@ async function leerSku(productoId) {
   const url = `${BASE}//api/Productos/inventario/agrupado-por-ciudad?productoId=${productoId}&ciudadId=001&sucursalId=5`;
   let r;
   try {
-    r = await fetch(url, { headers: { Accept: 'application/json' } });
+    r = await fetch(url, { headers: { Accept: 'application/json' }, dispatcher: TLS_AGENT });
   } catch (e) {
     throw new Error(`API Simán ${productoId}: fetch falló (${e.cause?.code || e.cause?.message || e.message}) contra ${BASE}`);
   }
