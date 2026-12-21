@@ -72,7 +72,7 @@ async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); i
 function err(e) { return `<div class="alert bad">${C.esc(C.msg(e))}</div>`; }
 function titulo(s) { return String(s || '').toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase()); }
 function modal(html) { $('#modalBox').innerHTML = html; $('#modal').classList.remove('hidden'); }
-function cerrarModal() { $('#modal').classList.add('hidden'); }
+function cerrarModal() { $('#modalBox').querySelectorAll('video').forEach(v => v.pause()); $('#modalBox').querySelectorAll('iframe').forEach(f => f.remove()); $('#modal').classList.add('hidden'); }
 $('#modal').onclick = e => { if (e.target.id === 'modal') cerrarModal(); };
 function qr(el, text, size) { el.innerHTML = ''; try { new QRCode(el, { text, width: size || 200, height: size || 200, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {} }
 function csv(nombre, filas) {
@@ -939,7 +939,7 @@ async function recursos() {
     ${rs.map(r => `<tr><td>${r.orden}</td><td>${C.esc(C.CATEGORIAS[r.categoria] || r.categoria)}</td><td>${TIPOS[r.tipo]}</td><td><b>${C.esc(r.titulo)}</b></td>
       <td class="small">${r.edad_min_dias == null && r.edad_max_dias == null ? 'Todas' : (r.edad_min_dias ?? 0) + '–' + (r.edad_max_dias ?? '∞') + ' días'}</td>
       <td class="small">${C.esc(r.aprobado_por || '—')}</td><td>${r.publicado ? '<span class="chip ok">Publicado</span>' : '<span class="chip gray">Borrador</span>'}</td>
-      <td><button class="btn sm ghost" data-ed="${r.id}">Editar</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Aún no hay recursos. Agrega el primero como borrador y publícalo cuando la Dra. lo apruebe.</td></tr>'}</table></div></div>`;
+      <td style="white-space:nowrap"><button class="btn sm ghost" data-prev="${r.id}">Ver</button> <button class="btn sm ghost" data-ed="${r.id}">Editar</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Aún no hay recursos. Agrega el primero como borrador y publícalo cuando la Dra. lo apruebe.</td></tr>'}</table></div></div>`;
   const editar = r => {
     r = r || { categoria: 'colico', tipo: 'video', orden: 100 };
     modal(`<h2>${r.id ? 'Editar' : 'Nuevo'} recurso</h2>
@@ -1006,7 +1006,24 @@ async function recursos() {
     };
     if (r.id) $('#rB').onclick = async () => { if (!confirm('¿Borrar este recurso?')) return; try { await rpc('cup_recurso_borrar', { p_id: r.id }); cerrarModal(); recursos(); } catch (e) { $('#rE').innerHTML = err(e); } };
   };
+  // Vista previa: lo mismo que verá la madre, aunque el recurso siga en borrador.
+  const ver = r => {
+    const u = r.url || '', yt = u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/);
+    const im = (r.contenido || '').split('\n').map(x => x.trim()).filter(x => /^https:\/\//i.test(x));
+    let m;
+    if (r.tipo === 'video' && yt) m = `<div style="position:relative;padding-top:56.25%"><iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" title="${C.esc(r.titulo)}" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:10px"></iframe></div>`;
+    else if (r.tipo === 'video' && /\.(mp4|webm)(\?|$)/i.test(u)) m = `<video controls playsinline preload="metadata" style="display:block;max-width:100%;max-height:60vh;margin:0 auto;border-radius:10px" src="${C.esc(u)}"></video>`;
+    else if (r.tipo === 'imagenes') m = im.length ? im.map((x, i) => `<img src="${C.esc(x)}" alt="Imagen ${i + 1} de ${im.length}" loading="lazy" style="display:block;max-width:100%;margin:0 auto 8px;border-radius:10px">`).join('') : '<p class="muted">Este recurso aún no tiene imágenes.</p>';
+    else if (r.tipo === 'guia') m = `<p style="white-space:pre-wrap">${C.esc(r.contenido || '')}</p>`;
+    else m = u ? `<a class="btn sm ghost" href="${C.esc(u)}" target="_blank" rel="noopener">Abrir enlace</a>` : '<p class="muted">Este recurso aún no tiene enlace.</p>';
+    modal(`<h2 style="margin-bottom:2px">${C.esc(r.titulo)}</h2>
+      <p class="small muted" style="margin:0 0 10px">${C.esc(C.CATEGORIAS[r.categoria] || r.categoria)} · ${r.publicado ? 'Publicado' : 'Borrador: las madres aún no lo ven'}</p>
+      ${r.descripcion ? `<p class="small">${C.esc(r.descripcion)}</p>` : ''}${m}
+      <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn ghost" id="rVc" style="flex:0 0 auto">Cerrar</button></div>`);
+    $('#rVc').onclick = () => { $('#modalBox').innerHTML = ''; cerrarModal(); };
+  };
   $('#rN').onclick = () => editar();
+  cont.querySelectorAll('[data-prev]').forEach(b => b.onclick = () => ver(rs.find(x => x.id === b.dataset.prev)));
   cont.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editar(rs.find(x => x.id === b.dataset.ed)));
 }
 
