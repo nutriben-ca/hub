@@ -1,0 +1,37 @@
+name: Precios HN (Simán y Del Ahorro)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [prueba-precios-hn]
+    paths: ["robot/precios-hn/**", ".github/workflows/precios-hn.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: precios-hn
+  cancel-in-progress: false
+
+jobs:
+  precios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: robot/precios-hn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node precios.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: precios-hn
+          path: robot/precios-hn/salida
+          if-no-files-found: ignore
+          retention-days: 1
