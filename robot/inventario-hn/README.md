@@ -83,7 +83,8 @@ función ni tocar los workflows).
 
 **Apagado el 24-dic-2026.** Simán bloquea las consultas automáticas: ninguna corrida desde el 18-dic
 terminó bien. Se quitó la programación y se retiró su inventario de la cuponera (3,360 filas, con copia
-en `cup_inventario_respaldo`). Las sucursales siguen activas. No reactivar sin autorización de Simán.
+en `cup_inventario_respaldo`). Sus 281 sucursales quedaron ocultas (`cup_sucursales.activa = false`)
+porque Simán aún no está en el programa. Condición para que entre: que dé acceso a su inventario.
 
 - `siman.mjs` nunca corrió contra el API real desde este robot (solo se verificó el endpoint y los
   12 códigos por separado). **Correr primero `workflow_dispatch` con `dry_run=1`** y revisar
