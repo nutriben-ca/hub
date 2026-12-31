@@ -312,36 +312,92 @@ async function renderDashboard(panels) {
   panels.innerHTML = html;
 }
 
-// ---------- Registrar ingreso (HND) ----------
+// ---------- Registrar ingreso (HND) — carga masiva ----------
+let ingFacturaFile = null;
+let ingRowSeq = 0;
+
 function renderIngreso(panels) {
+  ingFacturaFile = null;
   panels.innerHTML = `
     <div class="card">
       <h3>Registrar ingreso del distribuidor (Honduras)</h3>
-      <p class="small">Usa esto cuando el distribuidor confirme (o entregue físicamente) latas o sobres en bodega. Esto sube el saldo de bodega.</p>
+      <p class="small">Usa esto cuando el distribuidor confirme (o entregue físicamente) latas o sobres en bodega. Agrega una línea por cada presentación de la factura y regístralas todas juntas. Esto sube el saldo de bodega.</p>
       <div class="grid2">
-        <div><label>Presentación</label><select id="ing-producto">${productoOptions()}</select></div>
-        <div><label>Cantidad (unidades)</label><input type="number" id="ing-cantidad" min="1" value="1" /></div>
-        <div><label>Fecha</label><input type="date" id="ing-fecha" value="${todayStr()}" /></div>
-        <div><label>Notas (opcional)</label><input type="text" id="ing-notas" placeholder="Ej. Pedido #..., lote, referencia" /></div>
+        <div><label>Fecha (aplica a todas las líneas)</label><input type="date" id="ing-fecha" value="${todayStr()}" /></div>
+        <div><label>Factura del distribuidor (opcional, PDF o foto)</label><input type="file" id="ing-factura" accept="application/pdf,image/*" /></div>
       </div>
-      <button class="btn" id="ing-submit">Registrar ingreso</button>
+      <table id="ing-tabla">
+        <thead><tr><th>Presentación</th><th style="width:140px">Cantidad</th><th style="width:40px"></th></tr></thead>
+        <tbody id="ing-filas"></tbody>
+      </table>
+      <button class="btn secondary" id="ing-add-fila" style="margin-top:6px;">+ Agregar línea</button>
+      <div class="grid2" style="margin-top:14px;">
+        <div style="grid-column:1/-1;"><label>Notas (opcional, aplica a todas las líneas)</label><input type="text" id="ing-notas" placeholder="Ej. Pedido #..., lote, referencia" /></div>
+      </div>
+      <button class="btn" id="ing-submit">Registrar todo</button>
       <div class="msg" id="ing-msg"></div>
     </div>`;
+
+  const filas = document.getElementById("ing-filas");
+  function addFila() {
+    const n = ++ingRowSeq;
+    const tr = document.createElement("tr");
+    tr.dataset.row = n;
+    tr.innerHTML = `
+      <td><select class="ing-row-producto">${productoOptions()}</select></td>
+      <td><input type="number" class="ing-row-cantidad" min="1" value="1" /></td>
+      <td><button type="button" class="btn danger ing-row-del" title="Quitar línea">×</button></td>`;
+    filas.appendChild(tr);
+    tr.querySelector(".ing-row-del").addEventListener("click", () => {
+      if (filas.children.length > 1) tr.remove();
+    });
+  }
+  addFila();
+  document.getElementById("ing-add-fila").addEventListener("click", addFila);
+
+  document.getElementById("ing-factura").addEventListener("change", e => {
+    ingFacturaFile = e.target.files[0] || null;
+  });
+
   document.getElementById("ing-submit").addEventListener("click", async () => {
     const msg = document.getElementById("ing-msg");
     msg.textContent = ""; msg.className = "msg";
-    const cantidad = parseInt(document.getElementById("ing-cantidad").value, 10);
-    if (!cantidad || cantidad <= 0) { msg.textContent = "Cantidad inválida."; msg.className = "msg err"; return; }
-    const { error } = await sb.from("mm_movimientos").insert({
-      pais: "Honduras", tipo: "ingreso_distribuidor",
-      producto_id: document.getElementById("ing-producto").value,
-      cantidad, fecha: document.getElementById("ing-fecha").value,
-      notas: document.getElementById("ing-notas").value || null
-    });
-    if (error) { msg.textContent = "Error: " + error.message; msg.className = "msg err"; return; }
-    msg.textContent = "Ingreso registrado."; msg.className = "msg ok";
-    document.getElementById("ing-cantidad").value = 1;
-    document.getElementById("ing-notas").value = "";
+    const fecha = document.getElementById("ing-fecha").value;
+    const notas = document.getElementById("ing-notas").value || null;
+
+    const rows = [];
+    for (const tr of filas.children) {
+      const productoId = tr.querySelector(".ing-row-producto").value;
+      const cantidad = parseInt(tr.querySelector(".ing-row-cantidad").value, 10);
+      if (!cantidad || cantidad <= 0) { msg.textContent = "Hay una línea con cantidad inválida."; msg.className = "msg err"; return; }
+      rows.push({ producto_id: productoId, cantidad });
+    }
+    if (!rows.length) { msg.textContent = "Agrega al menos una línea."; msg.className = "msg err"; return; }
+
+    const submitBtn = document.getElementById("ing-submit");
+    submitBtn.disabled = true;
+    try {
+      let facturaPath = null;
+      if (ingFacturaFile) {
+        if (ingFacturaFile.size > 10e6) throw new Error("El archivo de la factura pasa de 10 MB.");
+        const ext = (ingFacturaFile.name.split(".").pop() || "bin").toLowerCase();
+        facturaPath = `${profile.id}/${crypto.randomUUID()}.${ext}`;
+        const up = await sb.storage.from("mm-facturas").upload(facturaPath, ingFacturaFile, { contentType: ingFacturaFile.type, upsert: false });
+        if (up.error) throw up.error;
+      }
+      const { error } = await sb.from("mm_movimientos").insert(rows.map(r => ({
+        pais: "Honduras", tipo: "ingreso_distribuidor",
+        producto_id: r.producto_id, cantidad: r.cantidad,
+        fecha, notas, factura_path: facturaPath
+      })));
+      if (error) throw error;
+      msg.textContent = `${rows.length} línea(s) registradas.`; msg.className = "msg ok";
+      renderIngreso(panels);
+    } catch (e) {
+      msg.textContent = "Error: " + (e.message || e);
+      msg.className = "msg err";
+      submitBtn.disabled = false;
+    }
   });
 }
 
@@ -442,7 +498,7 @@ async function renderConfirmaciones(panels) {
 // ---------- Historial ----------
 async function renderHistorial(panels) {
   let query = sb.from("mm_movimientos")
-    .select("id, pais, tipo, cantidad, fecha, notas, confirmado_vm, rechazado_vm, rechazo_motivo, mm_productos(nombre, unidad), expense_profiles!mm_movimientos_vm_id_fkey(full_name)")
+    .select("id, pais, tipo, cantidad, fecha, notas, confirmado_vm, rechazado_vm, rechazo_motivo, factura_path, mm_productos(nombre, unidad), expense_profiles!mm_movimientos_vm_id_fkey(full_name)")
     .order("fecha", { ascending: false }).order("created_at", { ascending: false }).limit(200);
   if (!isManager()) query = query.eq("vm_id", profile.id);
   const { data, error } = await query;
@@ -451,7 +507,7 @@ async function renderHistorial(panels) {
   if (error) { html += `<div class="msg err">Error: ${esc(error.message)}</div></div>`; panels.innerHTML = html; return; }
   if (!data || !data.length) { html += `<div class="empty">Sin movimientos.</div></div>`; panels.innerHTML = html; return; }
 
-  html += `<table><thead><tr><th>Fecha</th><th>País</th><th>Tipo</th><th>Presentación</th><th class="num">Cant.</th><th>Unidad</th><th>VM</th><th>Estado</th><th>Notas</th></tr></thead><tbody>`;
+  html += `<table><thead><tr><th>Fecha</th><th>País</th><th>Tipo</th><th>Presentación</th><th class="num">Cant.</th><th>Unidad</th><th>VM</th><th>Estado</th><th>Notas</th><th>Factura</th></tr></thead><tbody>`;
   data.forEach(r => {
     let estado = `<span class="pill pend">Pendiente</span>`;
     if (r.confirmado_vm) estado = `<span class="pill conf">Confirmado</span>`;
@@ -462,10 +518,19 @@ async function renderHistorial(panels) {
       <td>${esc(r.mm_productos?.nombre || "—")}</td><td class="num">${r.cantidad}</td><td>${esc(r.mm_productos?.unidad || "")}</td>
       <td>${esc(r.expense_profiles?.full_name || "—")}</td><td>${estado}</td>
       <td class="small">${esc(r.notas || "")}${r.rechazado_vm && r.rechazo_motivo ? " · Motivo: " + esc(r.rechazo_motivo) : ""}</td>
+      <td>${r.factura_path ? `<button class="btn secondary ver-factura" data-path="${esc(r.factura_path)}" style="padding:4px 10px;font-size:12px;">Ver</button>` : `<span class="small">—</span>`}</td>
     </tr>`;
   });
   html += `</tbody></table></div>`;
   panels.innerHTML = html;
+
+  panels.querySelectorAll(".ver-factura").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const r = await sb.storage.from("mm-facturas").createSignedUrl(btn.dataset.path, 300);
+      if (r.error) { alert("No se pudo abrir la factura: " + r.error.message); return; }
+      window.open(r.data.signedUrl, "_blank", "noopener");
+    });
+  });
 }
 
 function unidadTxt(u, n) { u = u || "lata"; return n === 1 ? u : u + "s"; }
