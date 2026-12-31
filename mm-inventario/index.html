@@ -252,6 +252,7 @@ function renderTabs() {
     tabs.push(["salida", "Registrar salida a VM"]);
   }
   tabs.push(["confirmaciones", "Confirmaciones"]);
+  if (isManager()) tabs.push(["cotejo", "Cotejo con Promesa"]);
   tabs.push(["historial", "Historial"]);
   if (isManager()) tabs.push(["productos", "Presentaciones"]);
 
@@ -270,18 +271,34 @@ async function renderTab(tab) {
   if (tab === "ingreso") return renderIngreso(panels);
   if (tab === "salida") return renderSalida(panels);
   if (tab === "confirmaciones") return renderConfirmaciones(panels);
+  if (tab === "cotejo") return renderCotejo(panels);
   if (tab === "historial") return renderHistorial(panels);
   if (tab === "productos") return renderProductos(panels);
 }
 
 // ---------- Dashboard ----------
 async function renderDashboard(panels) {
-  const [{ data: bodega }, { data: porVm }] = await Promise.all([
+  const queries = [
     sb.from("mm_saldo_bodega_hnd").select("*").order("producto"),
     sb.from("mm_saldo_vm").select("*").order("pais").order("vm_nombre").order("producto")
-  ]);
+  ];
+  if (isManager()) {
+    queries.push(sb.from("mm_movimientos").select("folio, fecha")
+      .in("tipo", ["salida_vm", "entrega_directa_sv"]).eq("cotejo_estado", "pendiente"));
+  }
+  const [{ data: bodega }, { data: porVm }, pendRes] = await Promise.all(queries);
 
-  let html = `<div class="card"><h3>Saldo en bodega del distribuidor — Honduras</h3>`;
+  let html = "";
+  if (isManager() && pendRes?.data?.length) {
+    const folios = [...new Set(pendRes.data.map(r => r.folio))];
+    const limite = new Date(); limite.setDate(limite.getDate() - 3);
+    const vencidos = pendRes.data.filter(r => r.fecha < todayStr() && new Date(r.fecha) < limite).length;
+    html += `<div class="card" style="border-color:var(--warn);">
+      <div class="msg err" style="margin:0;">${folios.length} folio(s) de salida sin cotejar contra el Acta de Promesa${vencidos ? ` (${vencidos} con más de 3 días)` : ""}. Revísalos en la pestaña "Cotejo con Promesa".</div>
+    </div>`;
+  }
+
+  html += `<div class="card"><h3>Saldo en bodega del distribuidor — Honduras</h3>`;
   if (!bodega || !bodega.length) {
     html += `<div class="empty">Sin movimientos registrados todavía.</div>`;
   } else {
@@ -290,6 +307,14 @@ async function renderDashboard(panels) {
       const cls = r.saldo < 0 ? "saldo-neg" : "saldo-ok";
       html += `<tr><td>${esc(r.producto)}</td><td>${esc(r.unidad)}</td><td class="num">${r.ingresos}</td><td class="num">${r.salidas}</td><td class="num ${cls}">${r.saldo}</td></tr>`;
     });
+    const totIng = bodega.reduce((s, r) => s + (r.ingresos || 0), 0);
+    const totSal = bodega.reduce((s, r) => s + (r.salidas || 0), 0);
+    const totSaldo = bodega.reduce((s, r) => s + (r.saldo || 0), 0);
+    html += `<tr style="font-weight:700;border-top:2px solid var(--border);">
+      <td colspan="2">Total</td>
+      <td class="num">${totIng}</td><td class="num">${totSal}</td>
+      <td class="num ${totSaldo < 0 ? "saldo-neg" : "saldo-ok"}">${totSaldo}</td>
+    </tr>`;
     html += `</tbody></table>`;
     if (bodega.some(r => r.saldo < 0)) {
       html += `<div class="msg err">Hay saldo negativo: se registraron más salidas que ingresos para esa presentación. Revisa las entradas.</div>`;
@@ -402,49 +427,141 @@ function renderIngreso(panels) {
   });
 }
 
-// ---------- Registrar salida a VM ----------
+// ---------- Registrar salida a VM — folio + orden para Promesa ----------
+let salRowSeq = 0;
+
 function renderSalida(panels) {
   panels.innerHTML = `
     <div class="card">
       <h3>Registrar salida a un visitador médico</h3>
-      <p class="small">Honduras: baja el saldo de bodega. El Salvador: se registra como entrega directa (todo lo que llega se entrega de una vez), sin saldo intermedio. En ambos casos el VM debe confirmar recepción, igual que la hoja firmada en papel.</p>
+      <p class="small">Honduras: baja el saldo de bodega. El Salvador: se registra como entrega directa (todo lo que llega se entrega de una vez), sin saldo intermedio. Cada solicitud genera un folio propio de Casa Ferne y una orden que se le entrega a Promesa; cuando ellos devuelvan su Acta de Entrega, la adjuntas en la pestaña Cotejo. El VM también debe confirmar recepción.</p>
       <div class="grid2">
         <div><label>País</label><select id="sal-pais"><option value="Honduras">Honduras</option><option value="El Salvador">El Salvador</option></select></div>
         <div><label>VM que recibe</label><select id="sal-vm"></select></div>
-        <div><label>Presentación</label><select id="sal-producto">${productoOptions()}</select></div>
-        <div><label>Cantidad (unidades)</label><input type="number" id="sal-cantidad" min="1" value="1" /></div>
-        <div><label>Fecha</label><input type="date" id="sal-fecha" value="${todayStr()}" /></div>
-        <div><label>Notas (opcional)</label><input type="text" id="sal-notas" placeholder="Ej. referencia hoja firmada" /></div>
+        <div><label>Fecha (aplica a todas las líneas)</label><input type="date" id="sal-fecha" value="${todayStr()}" /></div>
+        <div><label>Notas (opcional, aplica a todas las líneas)</label><input type="text" id="sal-notas" placeholder="Ej. referencia interna" /></div>
       </div>
-      <button class="btn" id="sal-submit">Registrar salida</button>
+      <table id="sal-tabla">
+        <thead><tr><th>Presentación</th><th style="width:140px">Cantidad</th><th style="width:40px"></th></tr></thead>
+        <tbody id="sal-filas"></tbody>
+      </table>
+      <button class="btn secondary" id="sal-add-fila" style="margin-top:6px;">+ Agregar línea</button>
+      <div style="margin-top:14px;">
+        <button class="btn" id="sal-submit">Registrar salida y generar folio</button>
+      </div>
       <div class="msg" id="sal-msg"></div>
+      <div id="sal-resultado"></div>
     </div>`;
+
   const paisSel = document.getElementById("sal-pais");
   const vmSel = document.getElementById("sal-vm");
+  const filas = document.getElementById("sal-filas");
   function refreshVms() { vmSel.innerHTML = vmOptions(paisSel.value) || `<option value="">(sin VM activos)</option>`; }
   paisSel.addEventListener("change", refreshVms);
   refreshVms();
 
+  function addFila() {
+    const n = ++salRowSeq;
+    const tr = document.createElement("tr");
+    tr.dataset.row = n;
+    tr.innerHTML = `
+      <td><select class="sal-row-producto"><option value="">— Selecciona producto —</option>${productoOptions()}</select></td>
+      <td><input type="number" class="sal-row-cantidad" min="1" value="1" /></td>
+      <td><button type="button" class="btn danger sal-row-del" title="Quitar línea">×</button></td>`;
+    filas.appendChild(tr);
+    tr.querySelector(".sal-row-del").addEventListener("click", () => {
+      if (filas.children.length > 1) tr.remove();
+    });
+  }
+  addFila();
+  document.getElementById("sal-add-fila").addEventListener("click", addFila);
+
   document.getElementById("sal-submit").addEventListener("click", async () => {
     const msg = document.getElementById("sal-msg");
     msg.textContent = ""; msg.className = "msg";
-    const cantidad = parseInt(document.getElementById("sal-cantidad").value, 10);
+    document.getElementById("sal-resultado").innerHTML = "";
     const vmId = vmSel.value;
     if (!vmId) { msg.textContent = "Selecciona un VM."; msg.className = "msg err"; return; }
-    if (!cantidad || cantidad <= 0) { msg.textContent = "Cantidad inválida."; msg.className = "msg err"; return; }
     const pais = paisSel.value;
-    const tipo = pais === "Honduras" ? "salida_vm" : "entrega_directa_sv";
-    const { error } = await sb.from("mm_movimientos").insert({
-      pais, tipo, vm_id: vmId,
-      producto_id: document.getElementById("sal-producto").value,
-      cantidad, fecha: document.getElementById("sal-fecha").value,
-      notas: document.getElementById("sal-notas").value || null
-    });
-    if (error) { msg.textContent = "Error: " + error.message; msg.className = "msg err"; return; }
-    msg.textContent = "Salida registrada. Queda pendiente de confirmación del VM."; msg.className = "msg ok";
-    document.getElementById("sal-cantidad").value = 1;
-    document.getElementById("sal-notas").value = "";
+    const fecha = document.getElementById("sal-fecha").value;
+    const notas = document.getElementById("sal-notas").value || null;
+
+    const rows = [];
+    for (const tr of filas.children) {
+      const productoId = tr.querySelector(".sal-row-producto").value;
+      if (!productoId) { msg.textContent = "Selecciona la presentación en todas las líneas."; msg.className = "msg err"; return; }
+      const cantidad = parseInt(tr.querySelector(".sal-row-cantidad").value, 10);
+      if (!cantidad || cantidad <= 0) { msg.textContent = "Hay una línea con cantidad inválida."; msg.className = "msg err"; return; }
+      const prod = productos.find(p => String(p.id) === String(productoId));
+      rows.push({ producto_id: productoId, cantidad, nombre: prod?.nombre || "—", unidad: prod?.unidad || "lata" });
+    }
+    if (!rows.length) { msg.textContent = "Agrega al menos una línea."; msg.className = "msg err"; return; }
+
+    const submitBtn = document.getElementById("sal-submit");
+    submitBtn.disabled = true;
+    try {
+      const { data: folio, error: folioErr } = await sb.rpc("mm_next_folio", { p_pais: pais });
+      if (folioErr) throw folioErr;
+      const tipo = pais === "Honduras" ? "salida_vm" : "entrega_directa_sv";
+      const { error } = await sb.from("mm_movimientos").insert(rows.map(r => ({
+        pais, tipo, vm_id: vmId,
+        producto_id: r.producto_id, cantidad: r.cantidad,
+        fecha, notas, folio, cotejo_estado: "pendiente"
+      })));
+      if (error) throw error;
+      msg.textContent = `Salida registrada con folio ${folio}. Queda pendiente de confirmación del VM y de cotejo contra el Acta de Promesa (pestaña Cotejo).`;
+      msg.className = "msg ok";
+      const vmNombre = vms.find(v => String(v.id) === String(vmId))?.full_name || "—";
+      document.getElementById("sal-resultado").innerHTML =
+        `<button class="btn secondary" id="sal-ver-orden">Generar orden de salida (folio ${esc(folio)})</button>
+         <button class="btn secondary" id="sal-nueva" style="margin-left:8px;">+ Nueva solicitud</button>`;
+      document.getElementById("sal-ver-orden").addEventListener("click", () =>
+        abrirOrdenSalida({ folio, pais, fecha, notas, vmNombre, rows }));
+      document.getElementById("sal-nueva").addEventListener("click", () => renderSalida(panels));
+      submitBtn.disabled = true;
+    } catch (e) {
+      msg.textContent = "Error: " + (e.message || e);
+      msg.className = "msg err";
+      submitBtn.disabled = false;
+    }
   });
+}
+
+function abrirOrdenSalida({ folio, pais, fecha, notas, vmNombre, rows }) {
+  const w = window.open("", "_blank");
+  if (!w) { alert("El navegador bloqueó la ventana. Permite pop-ups para generar la orden."); return; }
+  const filasHtml = rows.map(r => `<tr><td>${esc(r.nombre)}</td><td>${esc(r.unidad)}</td><td style="text-align:right">${r.cantidad}</td></tr>`).join("");
+  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Orden de salida ${esc(folio)}</title>
+  <style>
+    body{font-family:-apple-system,Arial,sans-serif;color:#142043;margin:40px;}
+    h1{font-size:18px;color:#0033A1;margin-bottom:0;}
+    .sub{color:#566088;font-size:13px;margin-top:4px;}
+    table{width:100%;border-collapse:collapse;margin-top:20px;font-size:14px;}
+    th,td{border:1px solid #ccc;padding:8px 10px;text-align:left;}
+    th{background:#F4F7FC;}
+    .meta{margin-top:18px;font-size:14px;}
+    .meta b{display:inline-block;width:140px;}
+    .firma{margin-top:70px;display:flex;justify-content:space-between;}
+    .firma div{width:45%;text-align:center;border-top:1px solid #142043;padding-top:6px;font-size:13px;}
+    @media print{button{display:none}}
+  </style></head><body>
+  <h1>Orden de salida de muestras médicas — Casa Ferne</h1>
+  <div class="sub">Nutribén CA — ${esc(pais)}</div>
+  <div class="meta">
+    <div><b>Folio Casa Ferne:</b> ${esc(folio)}</div>
+    <div><b>Fecha:</b> ${esc(fecha)}</div>
+    <div><b>Visitador médico:</b> ${esc(vmNombre)}</div>
+    ${notas ? `<div><b>Notas:</b> ${esc(notas)}</div>` : ""}
+  </div>
+  <table><thead><tr><th>Presentación</th><th>Unidad</th><th>Cantidad</th></tr></thead><tbody>${filasHtml}</tbody></table>
+  <p class="sub" style="margin-top:16px;">Favor adjuntar el Acta de Entrega correspondiente a este folio al momento de despachar.</p>
+  <div class="firma">
+    <div>Entregado por Promesa</div>
+    <div>Recibe Casa Ferne / VM</div>
+  </div>
+  <p style="margin-top:30px;"><button onclick="window.print()">Imprimir / guardar PDF</button></p>
+  </body></html>`);
+  w.document.close();
 }
 
 // ---------- Confirmaciones ----------
@@ -496,10 +613,104 @@ async function renderConfirmaciones(panels) {
   });
 }
 
+// ---------- Cotejo con Promesa ----------
+async function renderCotejo(panels) {
+  const { data, error } = await sb.from("mm_movimientos")
+    .select("id, pais, tipo, cantidad, fecha, notas, folio, acta_path, cotejo_estado, cotejo_motivo, mm_productos(nombre, unidad), expense_profiles!mm_movimientos_vm_id_fkey(full_name)")
+    .in("tipo", ["salida_vm", "entrega_directa_sv"])
+    .not("folio", "is", null)
+    .order("fecha", { ascending: false });
+
+  let html = `<div class="card"><h3>Cotejo de salidas contra el Acta de Entrega de Promesa</h3>
+    <p class="small">Por cada folio: adjunta el Acta de Entrega que te devuelva Promesa y marca si coincide con lo que solicitaste (producto, cantidad, fecha).</p>`;
+  if (error) { html += `<div class="msg err">Error: ${esc(error.message)}</div></div>`; panels.innerHTML = html; return; }
+  if (!data || !data.length) { html += `<div class="empty">Aún no hay salidas con folio.</div></div>`; panels.innerHTML = html; return; }
+
+  const porFolio = {};
+  data.forEach(r => {
+    (porFolio[r.folio] ||= { folio: r.folio, pais: r.pais, fecha: r.fecha, notas: r.notas, vm: r.expense_profiles?.full_name, acta_path: r.acta_path, lineas: [] }).lineas.push(r);
+  });
+  const folios = Object.values(porFolio).sort((a, b) => b.folio.localeCompare(a.folio));
+
+  folios.forEach(f => {
+    const estado = f.lineas[0].cotejo_estado || "pendiente";
+    const motivo = f.lineas[0].cotejo_motivo;
+    const pillClass = estado === "coincide" ? "conf" : estado === "no_coincide" ? "rech" : "pend";
+    const pillLabel = estado === "coincide" ? "Coincide" : estado === "no_coincide" ? "No coincide" : "Pendiente de cotejo";
+    html += `<div class="card" style="margin-bottom:10px;">
+      <div class="toprow">
+        <div><b>${esc(f.folio)}</b> · ${f.fecha} · ${esc(f.pais)} · VM: ${esc(f.vm || "—")}</div>
+        <span class="pill ${pillClass}">${pillLabel}</span>
+      </div>
+      <table><thead><tr><th>Presentación</th><th class="num">Cant.</th></tr></thead><tbody>
+        ${f.lineas.map(l => `<tr><td>${esc(l.mm_productos?.nombre || "—")}</td><td class="num">${l.cantidad}</td></tr>`).join("")}
+      </tbody></table>
+      ${motivo ? `<div class="small" style="margin-top:6px;">Motivo: ${esc(motivo)}</div>` : ""}
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        ${f.acta_path
+          ? `<button class="btn secondary cot-ver-acta" data-path="${esc(f.acta_path)}">Ver Acta de Promesa</button>`
+          : `<input type="file" class="cot-acta-file" accept="application/pdf,image/*" data-folio="${esc(f.folio)}" />`}
+        <button class="btn ok cot-marcar" data-folio="${esc(f.folio)}" data-estado="coincide">Marcar coincide</button>
+        <button class="btn danger cot-marcar" data-folio="${esc(f.folio)}" data-estado="no_coincide">Marcar no coincide</button>
+      </div>
+      <div class="msg" id="cot-msg-${esc(f.folio).replace(/[^a-zA-Z0-9]/g, "")}"></div>
+    </div>`;
+  });
+  panels.innerHTML = html;
+
+  panels.querySelectorAll(".cot-ver-acta").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const r = await sb.storage.from("mm-facturas").createSignedUrl(btn.dataset.path, 300);
+      if (r.error) { alert("No se pudo abrir el acta: " + r.error.message); return; }
+      window.open(r.data.signedUrl, "_blank", "noopener");
+    });
+  });
+
+  panels.querySelectorAll(".cot-acta-file").forEach(input => {
+    input.addEventListener("change", async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const folio = input.dataset.folio;
+      const msgId = "cot-msg-" + folio.replace(/[^a-zA-Z0-9]/g, "");
+      const msg = document.getElementById(msgId);
+      try {
+        if (file.size > 10e6) throw new Error("El archivo pasa de 10 MB.");
+        const ext = (file.name.split(".").pop() || "bin").toLowerCase();
+        const path = `salidas/${profile.id}/${crypto.randomUUID()}.${ext}`;
+        const up = await sb.storage.from("mm-facturas").upload(path, file, { contentType: file.type, upsert: false });
+        if (up.error) throw up.error;
+        const { error } = await sb.from("mm_movimientos").update({ acta_path: path }).eq("folio", folio);
+        if (error) throw error;
+        renderCotejo(panels);
+      } catch (err) {
+        if (msg) { msg.textContent = "Error: " + (err.message || err); msg.className = "msg err"; }
+      }
+    });
+  });
+
+  panels.querySelectorAll(".cot-marcar").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const folio = btn.dataset.folio;
+      const estado = btn.dataset.estado;
+      let motivo = null;
+      if (estado === "no_coincide") {
+        motivo = prompt("¿En qué no coincide el Acta de Promesa con lo solicitado? (producto, cantidad, fecha, etc.)") || "";
+        if (!motivo.trim()) return;
+      }
+      const { error } = await sb.from("mm_movimientos").update({
+        cotejo_estado: estado, cotejo_motivo: estado === "no_coincide" ? motivo : null,
+        cotejo_at: new Date().toISOString(), cotejado_por: profile.id
+      }).eq("folio", folio);
+      if (error) { alert("Error: " + error.message); return; }
+      renderCotejo(panels);
+    });
+  });
+}
+
 // ---------- Historial ----------
 async function renderHistorial(panels) {
   let query = sb.from("mm_movimientos")
-    .select("id, pais, tipo, cantidad, fecha, notas, confirmado_vm, rechazado_vm, rechazo_motivo, factura_path, mm_productos(nombre, unidad), expense_profiles!mm_movimientos_vm_id_fkey(full_name)")
+    .select("id, pais, tipo, cantidad, fecha, notas, confirmado_vm, rechazado_vm, rechazo_motivo, factura_path, folio, cotejo_estado, mm_productos(nombre, unidad), expense_profiles!mm_movimientos_vm_id_fkey(full_name)")
     .order("fecha", { ascending: false }).order("created_at", { ascending: false }).limit(200);
   if (!isManager()) query = query.eq("vm_id", profile.id);
   const { data, error } = await query;
@@ -508,16 +719,20 @@ async function renderHistorial(panels) {
   if (error) { html += `<div class="msg err">Error: ${esc(error.message)}</div></div>`; panels.innerHTML = html; return; }
   if (!data || !data.length) { html += `<div class="empty">Sin movimientos.</div></div>`; panels.innerHTML = html; return; }
 
-  html += `<table><thead><tr><th>Fecha</th><th>País</th><th>Tipo</th><th>Presentación</th><th class="num">Cant.</th><th>Unidad</th><th>VM</th><th>Estado</th><th>Notas</th><th>Factura</th></tr></thead><tbody>`;
+  html += `<table><thead><tr><th>Fecha</th><th>País</th><th>Tipo</th><th>Folio</th><th>Presentación</th><th class="num">Cant.</th><th>Unidad</th><th>VM</th><th>Estado</th><th>Cotejo</th><th>Notas</th><th>Factura</th></tr></thead><tbody>`;
   data.forEach(r => {
     let estado = `<span class="pill pend">Pendiente</span>`;
     if (r.confirmado_vm) estado = `<span class="pill conf">Confirmado</span>`;
     if (r.rechazado_vm) estado = `<span class="pill rech">Rechazado</span>`;
     if (r.tipo === "ingreso_distribuidor") estado = `<span class="small">—</span>`;
+    let cotejo = `<span class="small">—</span>`;
+    if (r.cotejo_estado === "pendiente") cotejo = `<span class="pill pend">Sin cotejar</span>`;
+    if (r.cotejo_estado === "coincide") cotejo = `<span class="pill conf">Coincide</span>`;
+    if (r.cotejo_estado === "no_coincide") cotejo = `<span class="pill rech">No coincide</span>`;
     html += `<tr>
-      <td>${r.fecha}</td><td>${esc(r.pais)}</td><td>${tipoLabel(r.tipo)}</td>
+      <td>${r.fecha}</td><td>${esc(r.pais)}</td><td>${tipoLabel(r.tipo)}</td><td class="small">${esc(r.folio || "—")}</td>
       <td>${esc(r.mm_productos?.nombre || "—")}</td><td class="num">${r.cantidad}</td><td>${esc(r.mm_productos?.unidad || "")}</td>
-      <td>${esc(r.expense_profiles?.full_name || "—")}</td><td>${estado}</td>
+      <td>${esc(r.expense_profiles?.full_name || "—")}</td><td>${estado}</td><td>${cotejo}</td>
       <td class="small">${esc(r.notas || "")}${r.rechazado_vm && r.rechazo_motivo ? " · Motivo: " + esc(r.rechazo_motivo) : ""}</td>
       <td>${r.factura_path ? `<button class="btn secondary ver-factura" data-path="${esc(r.factura_path)}" style="padding:4px 10px;font-size:12px;">Ver</button>` : `<span class="small">—</span>`}</td>
     </tr>`;
