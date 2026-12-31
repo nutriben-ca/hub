@@ -344,7 +344,7 @@ function renderIngreso(panels) {
     const tr = document.createElement("tr");
     tr.dataset.row = n;
     tr.innerHTML = `
-      <td><select class="ing-row-producto">${productoOptions()}</select></td>
+      <td><select class="ing-row-producto"><option value="">— Selecciona producto —</option>${productoOptions()}</select></td>
       <td><input type="number" class="ing-row-cantidad" min="1" value="1" /></td>
       <td><button type="button" class="btn danger ing-row-del" title="Quitar línea">×</button></td>`;
     filas.appendChild(tr);
@@ -368,6 +368,7 @@ function renderIngreso(panels) {
     const rows = [];
     for (const tr of filas.children) {
       const productoId = tr.querySelector(".ing-row-producto").value;
+      if (!productoId) { msg.textContent = "Selecciona la presentación en todas las líneas."; msg.className = "msg err"; return; }
       const cantidad = parseInt(tr.querySelector(".ing-row-cantidad").value, 10);
       if (!cantidad || cantidad <= 0) { msg.textContent = "Hay una línea con cantidad inválida."; msg.className = "msg err"; return; }
       rows.push({ producto_id: productoId, cantidad });
