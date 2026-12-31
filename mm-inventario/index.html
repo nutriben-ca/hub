@@ -290,6 +290,14 @@ async function renderDashboard(panels) {
       const cls = r.saldo < 0 ? "saldo-neg" : "saldo-ok";
       html += `<tr><td>${esc(r.producto)}</td><td>${esc(r.unidad)}</td><td class="num">${r.ingresos}</td><td class="num">${r.salidas}</td><td class="num ${cls}">${r.saldo}</td></tr>`;
     });
+    const totIng = bodega.reduce((s, r) => s + (r.ingresos || 0), 0);
+    const totSal = bodega.reduce((s, r) => s + (r.salidas || 0), 0);
+    const totSaldo = bodega.reduce((s, r) => s + (r.saldo || 0), 0);
+    html += `<tr style="font-weight:700;border-top:2px solid var(--border);">
+      <td colspan="2">Total</td>
+      <td class="num">${totIng}</td><td class="num">${totSal}</td>
+      <td class="num ${totSaldo < 0 ? "saldo-neg" : "saldo-ok"}">${totSaldo}</td>
+    </tr>`;
     html += `</tbody></table>`;
     if (bodega.some(r => r.saldo < 0)) {
       html += `<div class="msg err">Hay saldo negativo: se registraron más salidas que ingresos para esa presentación. Revisa las entradas.</div>`;
